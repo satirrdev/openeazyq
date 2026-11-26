@@ -574,21 +574,23 @@ function registerAllSuites() {
       );
     });
 
-    test('4.4 Corrupted or missing users.json fails gracefully to empty store without crashing', () => {
+    test('4.4 Corrupted users.json fails closed and preserves its contents', () => {
       const originalConsoleError = console.error;
+      const originalUsersContent = fs.existsSync(USERS_FILE) ? fs.readFileSync(USERS_FILE, 'utf8') : null;
+      const corruptUsersContent = 'INVALID_JSON_CORRUPTED{{{';
       console.error = () => {}; // Suppress expected syntax error log.
 
       try {
-        fs.writeFileSync(USERS_FILE, 'INVALID_JSON_CORRUPTED{{{', 'utf8');
-
-        reloadModules();
-
-        const testUser = store.getUser('resilient_user_1');
-        assert.ok(testUser, 'Should initialize a new user record on corrupted store');
-        assert.strictEqual(testUser.quizCount, 0);
+        fs.writeFileSync(USERS_FILE, corruptUsersContent, 'utf8');
+        assert.throws(() => reloadModules(), /corrupt|invalid|parse/i);
+        assert.strictEqual(fs.readFileSync(USERS_FILE, 'utf8'), corruptUsersContent);
       } finally {
         console.error = originalConsoleError;
-        fs.writeFileSync(USERS_FILE, '{}', 'utf8');
+        if (originalUsersContent === null) {
+          fs.rmSync(USERS_FILE, { force: true });
+        } else {
+          fs.writeFileSync(USERS_FILE, originalUsersContent, 'utf8');
+        }
         reloadModules();
       }
     });
@@ -991,7 +993,7 @@ function registerAllSuites() {
       }
     });
 
-    test('6.6 handleQuiz does NOT increment quota if message delivery fails (sendSmart error)', async () => {
+    test('6.6 handleQuiz retains committed quota if question delivery fails ambiguously', async () => {
       const originalConsoleError = console.error;
       console.error = () => {}; // Suppress expected delivery error log.
 
@@ -1019,8 +1021,8 @@ function registerAllSuites() {
 
         assert.strictEqual(
           store.getUser(chatId).quizCount,
-          0,
-          'quizCount must NOT be consumed if question delivery threw an error'
+          1,
+          'quizCount stays consumed after commit because a delivery error may occur after Telegram accepted the message'
         );
       } finally {
         console.error = originalConsoleError;

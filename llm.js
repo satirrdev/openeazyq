@@ -1,17 +1,10 @@
 require('dotenv').config();
 
 const OpenAI = require('openai');
+const { safeFetch } = require('./safe_http');
 
 const TIMEOUT_MS = 75000;
 const ERROR_MSG = 'Server AI lagi sibuk nih, coba kirim ulang materi lu bentar lagi ya.';
-
-const client = new OpenAI({
-  apiKey: process.env.AI_API_KEY,
-  baseURL: process.env.AI_BASE_URL,
-  timeout: TIMEOUT_MS,
-  // Disable SDK hidden retries so request deadlines and failovers are immediate
-  maxRetries: 0,
-});
 
 const MODEL_DEEPSEEK = process.env.AI_MODEL_NAME || 'deepseek-v4.1-flash:free';
 const MODEL_MIMO = process.env.AI_FALLBACK_MODEL_NAME || 'mimo-v2.6-flash:free';
@@ -141,31 +134,39 @@ function extractJson(raw) {
 
 const clientPool = new Map();
 function getOpenAIClient(baseURL, apiKey, timeoutMs = TIMEOUT_MS) {
-  if (
-    (!baseURL || baseURL === process.env.AI_BASE_URL) &&
-    (!apiKey || apiKey === process.env.AI_API_KEY)
-  ) {
-    return client;
+  const resolvedBaseURL = baseURL;
+  const resolvedApiKey = apiKey;
+  if (!resolvedApiKey) {
+    const error = new Error('Provider API key is not configured');
+    error.code = 'ERR_AI_PROVIDER_KEY_MISSING';
+    throw error;
   }
-  const key = `${baseURL}:::${apiKey}`;
+  const key = `${resolvedBaseURL || ''}:::${resolvedApiKey}`;
   if (!clientPool.has(key)) {
     clientPool.set(
       key,
       new OpenAI({
-        baseURL: baseURL || process.env.AI_BASE_URL,
-        apiKey: apiKey || process.env.AI_API_KEY,
+        baseURL: resolvedBaseURL,
+        apiKey: resolvedApiKey,
         timeout: timeoutMs,
         maxRetries: 0,
+        fetch: safeFetch,
       })
     );
   }
   return clientPool.get(key);
 }
 
+function createBadProviderResponseError() {
+  const error = new Error('Provider returned an invalid success response');
+  error.code = 'ERR_PROVIDER_BAD_RESPONSE';
+  return error;
+}
+
 // Helper to execute single model completion with timeout
 async function executeModelCall(modelName, prompt, systemPrompt, opts = {}) {
   const timeoutMs = opts.timeoutMs || TIMEOUT_MS;
-  const activeClient = opts.client || client;
+  const activeClient = opts.client || getOpenAIClient(process.env.AI_BASE_URL, process.env.AI_API_KEY, timeoutMs);
   const userContent = opts.imageBase64
     ? [
         { type: 'text', text: prompt || 'Analisis materi pada gambar berikut:' },
@@ -220,6 +221,7 @@ async function executeModelCall(modelName, prompt, systemPrompt, opts = {}) {
           timeout: timeoutMs,
         });
       } else {
+        if (createErr instanceof SyntaxError) throw createBadProviderResponseError();
         throw createErr;
       }
     }
@@ -227,7 +229,7 @@ async function executeModelCall(modelName, prompt, systemPrompt, opts = {}) {
     const message = choice && choice.message;
     const content = message && typeof message.content === 'string' ? message.content.trim() : '';
     if (!content) {
-      throw new Error(`Model ${modelName} returned empty response`);
+      throw createBadProviderResponseError();
     }
     if (completion.usage) {
       const cached =
@@ -324,21 +326,33 @@ async function executeAnthropicCall(provider, prompt, systemPrompt, opts = {}) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
       signal: controller.signal,
+      timeoutMs,
+      maxResponseBytes: 2 * 1024 * 1024,
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`Anthropic HTTP ${res.status}: ${errText.slice(0, 200)}`);
+      const error = new Error(`Anthropic HTTP ${res.status}: ${errText.slice(0, 200)}`);
+      error.status = res.status;
+      throw error;
     }
-    const data = await res.json();
+    let data;
+    try {
+      data = await res.json();
+    } catch (_) {
+      throw createBadProviderResponseError();
+    }
+    if (data && typeof data === 'object' && (data.type === 'error' || data.error)) {
+      throw createBadProviderResponseError();
+    }
     const textBlock = Array.isArray(data.content) ? data.content.find((c) => c.type === 'text') : null;
     const content = textBlock && textBlock.text ? textBlock.text.trim() : '';
     if (!content) {
-      throw new Error(`Anthropic model ${provider.model} returned empty response`);
+      throw createBadProviderResponseError();
     }
     return content;
   } finally {
@@ -346,7 +360,34 @@ async function executeAnthropicCall(provider, prompt, systemPrompt, opts = {}) {
   }
 }
 
-// Call the LLM with dynamic multi-provider fallback or specific model override
+function isTransientProviderError(error) {
+  if (error && error.code === 'ERR_PROVIDER_BAD_RESPONSE') return true;
+  const status = Number(error && (error.status || error.statusCode));
+  if (Number.isFinite(status) && status > 0) {
+    return status === 408 || status === 429 || status >= 500;
+  }
+  if (!error || error.code === 'ERR_AI_PROVIDER_KEY_MISSING') return false;
+  if (error.name === 'AbortError' || error.name === 'TimeoutError') return true;
+  if (error.code && /^(ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|UND_ERR_CONNECT_TIMEOUT)$/.test(error.code)) {
+    return true;
+  }
+  const message = String(error.message || '');
+  if (/ssrf blocked|redirects are not allowed|protocol.*not allowed|credentials are not allowed|API key is not configured|invalid.*URL/i.test(message)) {
+    return false;
+  }
+  return /DNS resolution failed|request timed out|fetch failed|socket hang up|network error/i.test(message);
+}
+
+function updateProviderHealth(providersModule, method, providerId, error) {
+  if (!providersModule || !providerId || typeof providersModule[method] !== 'function') return;
+  try {
+    providersModule[method](providerId, error);
+  } catch (healthError) {
+    console.warn(`[AI Engine] Could not update provider health (${method}).`);
+  }
+}
+
+// Call the LLM using the ordered provider registry.
 async function ask(prompt, systemPrompt, opts = {}) {
   // If specific models are passed (e.g. from unit tests), preserve legacy two-model routing
   if (opts.primaryModel) {
@@ -375,58 +416,42 @@ async function ask(prompt, systemPrompt, opts = {}) {
     }
   }
 
-  // Dynamic multi-provider fallback chain from providers.js
+  // Dynamic multi-provider fallback chain from providers.js.
   let candidates = [];
+  let providersModule = null;
   try {
-    const providersModule = require('./providers');
+    providersModule = require('./providers');
     candidates = providersModule.getActiveProviders({ visionRequired: Boolean(opts.imageBase64) });
-  } catch (_) {}
-
-  // Fallback if no providers are registered or module unavailable
-  if (!candidates || candidates.length === 0) {
-    candidates = [
-      {
-        id: 'provider_primary',
-        name: 'Primary AI',
-        type: 'openai',
-        baseURL: process.env.AI_BASE_URL,
-        apiKey: process.env.AI_API_KEY,
-        model: MODEL_DEEPSEEK,
-        supportsVision: true,
-      },
-      ...(!opts.imageBase64
-        ? [
-            {
-              id: 'provider_fallback',
-              name: 'Fallback AI',
-              type: 'openai',
-              baseURL: process.env.AI_BASE_URL,
-              apiKey: process.env.AI_API_KEY,
-              model: MODEL_MIMO,
-              supportsVision: false,
-            },
-          ]
-        : []),
-    ];
+  } catch (error) {
+    console.error('[AI Engine] Provider registry is unavailable.');
   }
+
+  if (!Array.isArray(candidates) || candidates.length === 0) throw new Error(ERROR_MSG);
 
   let lastError = null;
   for (let i = 0; i < candidates.length; i++) {
     const provider = candidates[i];
     try {
       if (provider.type === 'anthropic') {
-        return await executeAnthropicCall(provider, prompt, systemPrompt, opts);
+        const response = await executeAnthropicCall(provider, prompt, systemPrompt, opts);
+        updateProviderHealth(providersModule, 'recordProviderSuccess', provider.id);
+        return response;
       } else {
         const targetClient = getOpenAIClient(provider.baseURL, provider.apiKey, opts.timeoutMs || TIMEOUT_MS);
-        return await executeModelCall(provider.model, prompt, systemPrompt, { ...opts, client: targetClient });
+        const response = await executeModelCall(provider.model, prompt, systemPrompt, { ...opts, client: targetClient });
+        updateProviderHealth(providersModule, 'recordProviderSuccess', provider.id);
+        return response;
       }
     } catch (err) {
       lastError = err;
-      console.warn(`[AI Engine] Provider "${provider.name || provider.model}" failed (${err.message}). Trying next provider...`);
+      if (isTransientProviderError(err)) {
+        updateProviderHealth(providersModule, 'recordProviderFailure', provider.id, err);
+      }
+      console.warn(`[AI Engine] Provider "${provider.name || provider.model}" failed; trying the next configured provider.`);
     }
   }
 
-  console.error(`[AI Engine] All active AI providers failed. Last error: ${lastError?.message}`);
+  console.error('[AI Engine] All active AI providers failed.');
   throw new Error(ERROR_MSG);
 }
 

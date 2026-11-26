@@ -1,12 +1,14 @@
 require('dotenv').config();
 
-const fs = require('fs');
 const path = require('path');
-const dns = require('dns').promises;
+const { safeFetch, isPublicAddress } = require('./safe_http');
+const { ensureSecureDirectory, atomicWriteFile, readJsonFile, pathExists } = require('./secure_storage');
 
 const DATA_DIR = path.join(__dirname, 'data');
 const PROVIDERS_FILE = path.join(DATA_DIR, 'providers.json');
-const TMP_FILE = path.join(DATA_DIR, 'providers.json.tmp');
+const PROBE_TIMEOUT_MS = 10000;
+const PROBE_MAX_RESPONSE_BYTES = 32768;
+const PROVIDER_FAILURE_COOLDOWN_MS = 5 * 60 * 1000;
 
 function parseIPv4(str) {
   if (!/^[\d.xa-fA-F]+$/.test(str)) return null;
@@ -81,6 +83,7 @@ function isPrivateIPv6(str) {
   if (words.slice(0, 7).every((w) => w === 0) && words[7] === 1) return true;
   if ((words[0] & 0xffc0) === 0xfe80) return true;
   if ((words[0] & 0xfe00) === 0xfc00) return true;
+  if (!isPublicAddress(str)) return true;
   if (words.slice(0, 5).every((w) => w === 0) && words[5] === 0xffff) {
     let ip4Int = null;
     if (ipv4Part) {
@@ -111,10 +114,10 @@ function isPrivateOrLoopbackHost(hostname) {
 
   const ip4 = parseIPv4(h);
   if (ip4 !== null) {
-    return isPrivateIPv4(ip4);
+    return isPrivateIPv4(ip4) || !isPublicAddress(h);
   }
 
-  return isPrivateIPv6(h);
+  return isPrivateIPv6(h) || (require('net').isIP(h) === 6 && !isPublicAddress(h));
 }
 
 function validateBaseURL(rawUrl) {
@@ -133,7 +136,7 @@ function validateBaseURL(rawUrl) {
     throw new Error('Protokol baseURL harus http: atau https:');
   }
 
-  const bypass = process.env.NODE_ENV === 'test' || process.env.ALLOW_PRIVATE_AI_HOSTS === 'true';
+  const bypass = process.env.ALLOW_PRIVATE_AI_HOSTS === 'true';
   if (!bypass && isPrivateOrLoopbackHost(parsed.hostname)) {
     throw new Error('BaseURL tidak boleh mengarah ke localhost atau IP privat (SSRF protection)');
   }
@@ -142,9 +145,7 @@ function validateBaseURL(rawUrl) {
 }
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  ensureSecureDirectory(DATA_DIR);
 }
 
 function seedDefaultProviders() {
@@ -184,20 +185,14 @@ function seedDefaultProviders() {
 
 function loadProviders() {
   ensureDataDir();
-  if (fs.existsSync(PROVIDERS_FILE)) {
-    try {
-      const data = JSON.parse(fs.readFileSync(PROVIDERS_FILE, 'utf8'));
-      if (Array.isArray(data)) {
-        return data;
-      }
-    } catch (e) {
-      console.error('Failed to parse providers.json, reseeding default providers:', e);
-    }
+  if (pathExists(PROVIDERS_FILE)) {
+    const data = readJsonFile(PROVIDERS_FILE);
+    if (!Array.isArray(data)) throw new Error('Corrupt providers.json; refusing to reseed provider configuration');
+    return data;
   }
 
   const defaultList = seedDefaultProviders();
-  fs.writeFileSync(TMP_FILE, JSON.stringify(defaultList, null, 2), 'utf8');
-  fs.renameSync(TMP_FILE, PROVIDERS_FILE);
+  atomicWriteFile(PROVIDERS_FILE, JSON.stringify(defaultList, null, 2));
   return defaultList;
 }
 
@@ -205,8 +200,7 @@ let providers = loadProviders();
 
 function saveProviders() {
   ensureDataDir();
-  fs.writeFileSync(TMP_FILE, JSON.stringify(providers, null, 2), 'utf8');
-  fs.renameSync(TMP_FILE, PROVIDERS_FILE);
+  atomicWriteFile(PROVIDERS_FILE, JSON.stringify(providers, null, 2));
 }
 
 function getProviders() {
@@ -339,6 +333,102 @@ function reorderProviders(orderedIds) {
   return providers.map((p) => ({ ...p }));
 }
 
+function redactProviderError(provider, error) {
+  let message = error && error.message ? error.message : String(error || 'Unknown error');
+  if (provider && typeof provider.apiKey === 'string' && provider.apiKey) {
+    message = message.split(provider.apiKey).join('[redacted]');
+  }
+  return message.slice(0, 240);
+}
+
+function getErrorStatus(error) {
+  let current = error;
+  for (let depth = 0; current && depth < 4; depth++, current = current.cause) {
+    const status = Number(current.status || current.statusCode);
+    if (Number.isInteger(status) && status >= 100 && status <= 599) return status;
+    const match = String(current.message || '').match(/\bHTTP\s+(\d{3})\b/i);
+    if (match) return Number(match[1]);
+  }
+  return null;
+}
+
+function getErrorCodes(error) {
+  const codes = new Set();
+  let current = error;
+  for (let depth = 0; current && depth < 4; depth++, current = current.cause) {
+    if (typeof current.code === 'string') codes.add(current.code.toUpperCase());
+  }
+  return codes;
+}
+
+function isTransientProviderFailure(error) {
+  const status = getErrorStatus(error);
+  if (status === 408 || status === 429 || (status >= 500 && status <= 599)) return true;
+  if (status !== null && status >= 400 && status <= 499) return false;
+
+  let current = error;
+  for (let depth = 0; current && depth < 4; depth++, current = current.cause) {
+    const name = String(current.name || '').toLowerCase();
+    const message = String(current.message || '').toLowerCase();
+    if (/tls|certificate|cert_altname|self.signed/.test(`${name} ${message}`)) return false;
+  }
+
+  const codes = getErrorCodes(error);
+  if (codes.has('ERR_PROVIDER_BAD_RESPONSE')) return true;
+  if (codes.has('ERR_SSRF_BLOCKED') || codes.has('ERR_REDIRECT_BLOCKED') ||
+      codes.has('ERR_SAFE_HTTP_PROTOCOL') || codes.has('ERR_SAFE_HTTP_URL') ||
+      codes.has('ERR_SAFE_HTTP_URL_CREDENTIALS') || codes.has('ERR_REQUEST_TOO_LARGE') ||
+      codes.has('ERR_RESPONSE_TOO_LARGE') || codes.has('ERR_UNSUPPORTED_CONTENT_ENCODING') ||
+      codes.has('ERR_PROVIDER_CONFIG')) return false;
+  if ([
+    'ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH',
+    'ECONNABORTED', 'EPIPE', 'EAI_AGAIN', 'ERR_DNS_TIMEOUT',
+  ].some((code) => codes.has(code))) return true;
+
+  current = error;
+  for (let depth = 0; current && depth < 4; depth++, current = current.cause) {
+    const name = String(current.name || '').toLowerCase();
+    const message = String(current.message || '').toLowerCase();
+    if (/tls|certificate|cert_altname|self.signed/.test(`${name} ${message}`)) return false;
+    if (/timeout|timed out|api connection|networkerror|network error|socket hang up|eai_again|dns lookup failed|connection (reset|refused|lost|closed)|fetch failed/.test(`${name} ${message}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function recordProviderFailure(id, error) {
+  const provider = providers.find((item) => item.id === id);
+  if (!provider) return false;
+  const now = Date.now();
+  provider.lastChecked = now;
+  provider.lastError = redactProviderError(provider, error);
+  if (isTransientProviderFailure(error)) {
+    provider.status = 'quarantined';
+    provider.disabledUntil = now + PROVIDER_FAILURE_COOLDOWN_MS;
+  } else {
+    // Permanent configuration, authentication, policy, and caller errors should
+    // be visible without taking an otherwise usable provider out of rotation.
+    provider.status = 'active';
+    provider.disabledUntil = 0;
+  }
+  saveProviders();
+  return true;
+}
+
+function recordProviderSuccess(id) {
+  const provider = providers.find((item) => item.id === id);
+  if (!provider) return false;
+  if (provider.status !== 'active' || provider.disabledUntil || provider.lastError) {
+    provider.status = 'active';
+    provider.lastChecked = Date.now();
+    provider.lastError = null;
+    provider.disabledUntil = 0;
+    saveProviders();
+  }
+  return true;
+}
+
 async function probeProvider(target) {
   if (!target) {
     throw new Error('Target provider cannot be empty');
@@ -381,60 +471,56 @@ async function probeProvider(target) {
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
-    controller.abort(new Error('Request timed out after 120000ms'));
-  }, 120000);
+    controller.abort(new Error(`Request timed out after ${PROBE_TIMEOUT_MS}ms`));
+  }, PROBE_TIMEOUT_MS);
 
   const startTime = Date.now();
   let latencyMs = 0;
 
   try {
-    const bypass = process.env.NODE_ENV === 'test' || process.env.ALLOW_PRIVATE_AI_HOSTS === 'true';
-    if (!bypass) {
-      const urlObj = new URL(url);
-      if (isPrivateOrLoopbackHost(urlObj.hostname)) {
-        throw new Error('SSRF blocked: host is private or loopback');
-      }
-      try {
-        const records = await dns.lookup(urlObj.hostname, { all: true });
-        for (const rec of records) {
-          if (rec.family === 4) {
-            const ip4 = parseIPv4(rec.address);
-            if (ip4 !== null && isPrivateIPv4(ip4)) {
-              throw new Error(`SSRF blocked: ${urlObj.hostname} resolves to private IP (${rec.address})`);
-            }
-          } else if (rec.family === 6) {
-            if (isPrivateIPv6(rec.address)) {
-              throw new Error(`SSRF blocked: ${urlObj.hostname} resolves to private IPv6 (${rec.address})`);
-            }
-          }
-        }
-      } catch (dnsErr) {
-        if (dnsErr.message && dnsErr.message.startsWith('SSRF blocked:')) throw dnsErr;
-      }
-    }
-
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       method: 'POST',
       headers,
       body,
       signal: controller.signal,
+      timeoutMs: PROBE_TIMEOUT_MS,
+      maxResponseBytes: PROBE_MAX_RESPONSE_BYTES,
     });
 
     latencyMs = Date.now() - startTime;
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      let errMsg = `HTTP ${res.status}: ${res.statusText || 'Request failed'}`;
-      if (errText) {
-        try {
-          const parsed = JSON.parse(errText);
-          const detail = parsed.error?.message || parsed.message || (typeof parsed.error === 'string' ? parsed.error : null);
-          if (detail) errMsg = `HTTP ${res.status}: ${detail}`;
-        } catch {
-          errMsg = `HTTP ${res.status}: ${errText.slice(0, 150)}`;
-        }
-      }
-      throw new Error(errMsg);
+      const httpError = new Error(`HTTP ${res.status}: Provider request failed`);
+      httpError.status = res.status;
+      httpError.code = 'ERR_PROVIDER_HTTP';
+      throw httpError;
+    }
+
+    let payload;
+    try {
+      payload = await res.json();
+    } catch (_) {
+      const error = new Error('Provider returned an invalid JSON response');
+      error.code = 'ERR_PROVIDER_BAD_RESPONSE';
+      throw error;
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      const error = new Error('Provider returned an invalid model response shape');
+      error.code = 'ERR_PROVIDER_BAD_RESPONSE';
+      throw error;
+    }
+    if (payload.error) {
+      const error = new Error('Provider returned an error payload with HTTP success');
+      error.code = 'ERR_PROVIDER_BAD_RESPONSE';
+      throw error;
+    }
+    const hasUsableResponse = isAnthropic
+      ? Array.isArray(payload.content) && payload.content.some((block) => block && typeof block.text === 'string' && block.text.trim())
+      : Array.isArray(payload.choices) && payload.choices.some((choice) => choice && choice.message && typeof choice.message.content === 'string' && choice.message.content.trim());
+    if (!hasUsableResponse) {
+      const error = new Error('Provider returned HTTP success without a valid model response');
+      error.code = 'ERR_PROVIDER_BAD_RESPONSE';
+      throw error;
     }
 
     const now = Date.now();
@@ -459,21 +545,21 @@ async function probeProvider(target) {
     return { success: true, latencyMs };
   } catch (err) {
     latencyMs = Date.now() - startTime;
-    const errorMsg = err && err.message ? err.message : 'Unknown error';
+    const errorMsg = redactProviderError(p, err);
     const now = Date.now();
-
-    p.status = 'quarantined';
     p.lastLatencyMs = latencyMs;
     p.lastChecked = now;
     p.lastError = errorMsg;
-    p.disabledUntil = now + 3600000;
+    const shouldQuarantine = isTransientProviderFailure(err);
+    p.status = shouldQuarantine ? 'quarantined' : 'active';
+    p.disabledUntil = shouldQuarantine ? now + PROVIDER_FAILURE_COOLDOWN_MS : 0;
 
     if (inStore && inStore !== p) {
-      inStore.status = 'quarantined';
+      inStore.status = p.status;
       inStore.lastLatencyMs = latencyMs;
       inStore.lastChecked = now;
       inStore.lastError = errorMsg;
-      inStore.disabledUntil = now + 3600000;
+      inStore.disabledUntil = p.disabledUntil;
     }
 
     if (inStore) {
@@ -561,4 +647,10 @@ module.exports = {
   isHealthSchedulerRunning,
   reloadProviders,
   saveProviders,
+  recordProviderFailure,
+  recordProviderSuccess,
+  isTransientProviderFailure,
+  PROVIDER_FAILURE_COOLDOWN_MS,
+  PROBE_TIMEOUT_MS,
+  PROBE_MAX_RESPONSE_BYTES,
 };

@@ -1,7 +1,7 @@
 # OpenEazyQ / GampangBot
 
-[![Version](https://img.shields.io/badge/version-1.0.0d-blue.svg)](CHANGELOG.md)
-[![Node](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](CHANGELOG.md)
+[![Node](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)](package.json)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Telegram Bot](https://img.shields.io/badge/Telegram-%40GampanginBot-2CA5E0.svg?logo=telegram&logoColor=white)](https://t.me/GampanginBot)
 
@@ -10,7 +10,7 @@
 
 This is an open source codebase powering two companion projects: **GampangBot** and **OpenEazyQ** (accessible live on Telegram at [@GampanginBot](https://t.me/GampanginBot)). While designed out-of-the-box as an exam assistant and conceptual tutor, the architecture is modular and versatile: if configured smartly, this project can readily serve as your personal assistant AI agent on Telegram.
 
-It features an embedded standalone web administration panel, a dynamic multi-provider AI fallback engine supporting both OpenAI and Anthropic standards, multi-language internationalization (English & Indonesian), token savings caching, and an automated zero-dependency PKZIP backup system.
+It features an embedded standalone web administration panel, a dynamic multi-provider AI fallback engine supporting both OpenAI and Anthropic standards, multi-language internationalization (English & Indonesian), token savings caching, and an automated zero-dependency backup system that encrypts ZIP payloads as `.zip.enc` files.
 
 ---
 
@@ -28,25 +28,27 @@ It features an embedded standalone web administration panel, a dynamic multi-pro
 ### 2. Embedded Admin Panel (Port 5050)
 - **Local Web Interface:** Runs on `http://localhost:5050` (or `process.env.PANEL_PORT`) with zero external frontend libraries or heavy frameworks.
 - **Password Protection:** Secured with a configurable password (default: `123456`) that can be updated directly from the dashboard.
+- **Exposure Warning:** Fresh installs use the known default password, the panel binds to all interfaces, and the app does not enforce HTTPS or the cookie `Secure` attribute. Change the password and restrict port 5050 to trusted networks; see the [operations runbook](docs/operations.md).
+- **Trusted Proxy IP Handling:** Leave `TRUST_PROXY` unset unless port 5050 is reachable only through a trusted reverse proxy that overwrites `X-Forwarded-For`; this setting does not replace firewall restrictions or HTTPS. See the [operations runbook](docs/operations.md).
 - **Dynamic AI Provider Management:** Add, edit, toggle, and reorder AI model priority chains at runtime.
 - **Dual API Protocol Compatibility:** Full support for both OpenAI (`/chat/completions`) and Anthropic (`/messages`) payload formats.
 - **Multimodal Vision Filtering:** Detects vision-capable models. Image-based queries are automatically dispatched exclusively to models flagged with vision support.
-- **Automated Health Probes and Quarantine:** Performs hourly health probes, quarantining failing providers for 1 hour, paired with a manual test probe button displaying live round-trip latency in milliseconds.
+- **Automated Health Probes and Quarantine:** Performs hourly health probes, quarantining failing providers for 5 minutes, paired with a manual test probe button displaying live round-trip latency in milliseconds.
 - **User and Quota Governance:** Inspect all user records, extend premium durations, reset quota counters, or delete accounts.
 - **Customizable Quota Limits (1 to Infinity):** Set global free daily limits or per-user overrides for quizzes, conceptual explanations, and image uploads. Values can be set from 1 up to infinity ("unlimited" or -1).
 - **Direct Messaging and Throttled Broadcasts:** Send direct messages to specific Telegram IDs or broadcast announcements across all users with an enforced 60ms delay between messages to respect Telegram rate limits.
-- **One-Click Backup Download:** Instantly exports all data files (`users.json`, `providers.json`, `panel_config.json`, `metadata.json`) in a PKZIP archive.
+- **One-Click Encrypted Backup Download:** Exports the application data in an authenticated encrypted `.zip.enc` archive. Backup generation requires a 32-byte `BACKUP_ENCRYPTION_KEY`; see the [operations runbook](docs/operations.md) for key storage, decryption, and restore steps.
 
 ### 3. Zero-Dependency Backup Engine
-- **Standard PKZIP Format:** Created using Node.js built-in modules (`zlib` and `Buffer`) without third-party zip libraries.
-- **Daily Automated 05:00 UTC Delivery:** Generates and delivers an encrypted, compressed archive directly to the administrator on Telegram every day.
-- **Manual Telegram Backup Command:** Allows authorized administrators to trigger an immediate backup delivery using `/backup`.
+- **Standard ZIP Payload:** Created using Node.js built-in modules (`zlib` and `Buffer`) without third-party ZIP libraries, then encrypted with AES-256-GCM.
+- **Daily Automated 05:00 UTC Delivery:** Delivers an encrypted `.zip.enc` archive to the administrator on Telegram every day; the key must be provisioned out of band.
+- **Manual Telegram Backup Command:** Allows authorized administrators to trigger an immediate encrypted backup delivery using `/backup`.
 
 ---
 
 ## System Requirements
 
-- Node.js version 18 or higher (Node.js v20 or v22 recommended)
+- Node.js version 22 or higher
 - Telegram Bot Token from @BotFather
 - AI API Key from OpenAI, Anthropic, TokenHarbor, OpenRouter, Groq, or any compatible provider
 
@@ -56,9 +58,9 @@ It features an embedded standalone web administration panel, a dynamic multi-pro
 
 1. **Clone the repository and install dependencies:**
    ```bash
-   git clone https://github.com/username/gampangbot.git
-   cd gampangbot
-   npm install
+   git clone https://github.com/satirrdev/openeazyq.git
+   cd openeazyq
+   npm ci
    ```
 
 2. **Configure Environment Variables:**
@@ -79,7 +81,12 @@ It features an embedded standalone web administration panel, a dynamic multi-pro
    # Service Ports
    PORT=3000          # Cloud health check dummy port (Render / Koyeb)
    PANEL_PORT=5050    # OpenEazyQ Web Admin Panel port
+
+   # Optional: only behind a trusted reverse proxy that overwrites X-Forwarded-For
+   # TRUST_PROXY=true
    ```
+
+   Encrypted backup generation also requires `BACKUP_ENCRYPTION_KEY` (32 bytes, encoded as 64 hex digits or canonical Base64). Provision it through a secret manager; for local use, keep it only in the ignored `.env` file. Never commit the key or store it beside the archive. See the [operations runbook](docs/operations.md).
 
 3. **Start the Application:**
    ```bash
@@ -100,7 +107,7 @@ Once the service is running:
    - **AI Providers:** Configure fallback sequences, add Anthropic or OpenAI models, toggle vision flags, and test response latencies.
    - **Users:** Search users by Telegram ID, reset daily quotas, or extend premium subscriptions.
    - **Messaging:** Send direct messages to specific chat IDs or broadcast messages to all users with live delivery tracking.
-   - **Settings:** Change the login password and download the complete PKZIP backup file.
+   - **Settings:** Change the login password and download the encrypted `.zip.enc` backup. The route returns an opaque-data MIME type.
 
 ---
 
@@ -115,7 +122,8 @@ gampangbot/
 ├── panel.js          # Standalone HTTP web server on port 5050 and admin dashboard UI
 ├── panel_auth.js     # Token session management and password hashing
 ├── store.js          # Atomic user quota, language settings, and premium persistence to data/users.json
-├── backup.js         # Zero-dependency PKZIP generator and 05:00 UTC scheduler
+├── backup.js         # Zero-dependency ZIP generator, encrypted delivery, and 05:00 UTC scheduler
+├── secure_storage.js # File protection and versioned AES-256-GCM backup envelope
 ├── i18n.js           # Multi-language string dictionaries (EN default, ID) and prompt factories
 ├── cache.js          # In-memory SHA-256 response & prompt cache with TTL and token savings tracking
 ├── quiz.js           # Multiple-choice quiz generator and conceptual tutor prompts
@@ -124,10 +132,18 @@ gampangbot/
 │   ├── users.json        # User quota and subscription records
 │   ├── providers.json    # Dynamic AI provider configuration
 │   └── panel_config.json # Admin panel password hash and settings
-├── tests/            # Automated isolated test scripts
+├── tests/            # Legacy scripts, Node tests, and isolated aggregate runner
 ├── CHANGELOG.md      # Version history and feature release logs
 └── README.md         # OpenEazyQ documentation
 ```
+
+---
+
+## Tests, CI, and Security Notes
+
+Run the suite with `npm test`. The runner gives each legacy script a fresh temporary project/data copy, then runs Node tests at concurrency 1 in a separate sandbox; `.env` and runtime data are not copied. GitHub Actions is defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and runs Node 22, `npm ci`, the test suite, and `npm audit --omit=dev --audit-level=high`.
+
+The latest full `npm test` run (2026-11-25, Node v24.22.1) passed: all 8 legacy scripts passed, including `test_quota_limits.js` at 56/56 and `test_routing_timeout.js` at 67/67; the serial Node-test group passed 57/57. The admin backup route and dashboard label both use `.zip.enc` with an opaque-data MIME type. Four moderate advisories remain in the `request` / `request-promise` dependency chain under `node-telegram-bot-api@0.66.0`; the available remediation requires a major 2.x upgrade and is not forced here. See the [operations runbook](docs/operations.md) for proxy and accepted panel-risk guidance.
 
 ---
 

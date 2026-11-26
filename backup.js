@@ -1,9 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-
+const { getEncryptionKeyFromEnv, encryptBuffer, pathExists, readJsonFile } = require('./secure_storage');
 let crcTable = null;
-
 function makeCrcTable() {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -136,51 +135,33 @@ function createZipBuffer(files) {
 }
 
 function createBackupArchive(options = {}) {
+  const encryptionKey = getEncryptionKeyFromEnv(options.encryptionKeyEnv || 'BACKUP_ENCRYPTION_KEY');
   const dataDir = options.dataDir || path.join(__dirname, 'data');
   const usersPath = options.usersPath || path.join(dataDir, 'users.json');
   const providersPath = options.providersPath || path.join(dataDir, 'providers.json');
   const panelConfigPath = options.panelConfigPath || path.join(dataDir, 'panel_config.json');
 
-  let usersContent = '{}';
-  if (fs.existsSync(usersPath)) {
-    try {
-      usersContent = fs.readFileSync(usersPath, 'utf8');
-    } catch (err) {
-      console.error('[Backup] Failed to read users.json:', err.message);
-    }
+  const readJsonOr = (filePath, fallback) => {
+    if (!pathExists(filePath)) return fallback;
+    return readJsonFile(filePath);
+  };
+  const usersObj = readJsonOr(usersPath, {});
+  const providersArr = readJsonOr(providersPath, []);
+  const panelConfig = readJsonOr(panelConfigPath, {});
+  if (!usersObj || typeof usersObj !== 'object' || Array.isArray(usersObj)) {
+    throw new Error('Invalid users.json; backup aborted to avoid silently omitting user data');
   }
-
-  let providersContent = '[]';
-  if (fs.existsSync(providersPath)) {
-    try {
-      providersContent = fs.readFileSync(providersPath, 'utf8');
-    } catch (err) {
-      console.error('[Backup] Failed to read providers.json:', err.message);
-    }
+  if (!Array.isArray(providersArr)) {
+    throw new Error('Invalid providers.json; backup aborted to avoid silently omitting provider configuration');
   }
-
-  let panelConfigContent = '{}';
-  if (fs.existsSync(panelConfigPath)) {
-    try {
-      panelConfigContent = fs.readFileSync(panelConfigPath, 'utf8');
-    } catch (err) {
-      console.error('[Backup] Failed to read panel_config.json:', err.message);
-    }
+  if (!panelConfig || typeof panelConfig !== 'object' || Array.isArray(panelConfig)) {
+    throw new Error('Invalid panel_config.json; backup aborted to avoid silently omitting panel settings');
   }
-
-  let usersObj = {};
-  try {
-    usersObj = JSON.parse(usersContent);
-  } catch (err) {
-    console.error('[Backup] Failed to parse users.json:', err.message);
-  }
-
-  let providersArr = [];
-  try {
-    providersArr = JSON.parse(providersContent);
-  } catch (err) {
-    console.error('[Backup] Failed to parse providers.json:', err.message);
-  }
+  const usersContent = JSON.stringify(usersObj, null, 2);
+  // The encrypted archive is intended to be restorable, so keep complete provider
+  // and panel configuration here. Never return or deliver these plaintext strings.
+  const providersContent = JSON.stringify(providersArr, null, 2);
+  const panelConfigContent = JSON.stringify(panelConfig, null, 2);
 
   const userIds = Object.keys(usersObj);
   const userCount = userIds.length;
@@ -240,7 +221,10 @@ function createBackupArchive(options = {}) {
     partMap[p.type] = p.value;
   }
   const ts = `${partMap.year}${partMap.month}${partMap.day}-${partMap.hour}${partMap.minute}${partMap.second}`;
-  const filename = options.filename || `gampangbot-backup-${ts}.zip`;
+  const requestedFilename = options.filename || `gampangbot-backup-${ts}.zip`;
+  const safeRequestedFilename = path.basename(String(requestedFilename)).replace(/[\\/\0]/g, '_');
+  const baseFilename = safeRequestedFilename.replace(/(?:\.zip)?\.enc$/i, '').replace(/\.zip$/i, '');
+  const filename = `${baseFilename}.zip.enc`;
 
   const files = [
     { name: 'users.json', data: usersContent, date: createdAt },
@@ -253,7 +237,8 @@ function createBackupArchive(options = {}) {
     },
   ];
 
-  const buffer = createZipBuffer(files);
+  const zipBuffer = createZipBuffer(files);
+  const buffer = encryptBuffer(zipBuffer, encryptionKey);
 
   return {
     buffer,
@@ -290,7 +275,7 @@ async function performBackup(bot, targetChatId = null, options = {}) {
       },
       {
         filename: archive.filename,
-        contentType: 'application/zip',
+        contentType: 'application/octet-stream',
       }
     );
     console.log(`[Backup] Backup delivered successfully to ${destChatId} (${archive.filename}).`);
@@ -307,7 +292,7 @@ async function performBackup(bot, targetChatId = null, options = {}) {
         },
         {
           filename: archive.filename,
-          contentType: 'application/zip',
+          contentType: 'application/octet-stream',
         }
       );
       console.log(`[Backup] Backup delivered successfully with plain caption to ${destChatId}.`);

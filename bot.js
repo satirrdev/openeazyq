@@ -1,22 +1,17 @@
-const { ask, extractJson, MODEL_DEEPSEEK, MODEL_MIMO } = require('./llm');
+const { ask } = require('./llm');
 const { latexToUnicode } = require('./math');
 const store = require('./store');
 const {
   canTakeQuiz,
   canExplain,
-  canUploadImage,
-  reserveQuota,
-  releaseQuota,
-  recordQuizUsage,
-  recordExplainUsage,
-  recordImageUsage,
+  tryReserveQuota,
+  commitQuotaReservation,
+  releaseQuotaReservation,
   upgradeUser,
   getUserQuota,
   getAllUsers,
   getUserLanguage,
   setUserLanguage,
-  DAILY_EXPLAIN_LIMIT,
-  DAILY_IMAGE_LIMIT,
 } = store;
 const {
   EXPLAIN_SYSTEM_PROMPT,
@@ -53,11 +48,13 @@ function cleanMarkdown(text) {
 }
 
 // Per-chat quiz state: IDLE | QUIZ_ACTIVE | AWAITING_ANSWER
-// Registry shape: { state, quiz, messageId, history, lastActivity }
+// Group sessions are bound to the user who supplied their material.
+// Registry shape: { state, quiz, messageId, history, ownerUserId, lastActivity }
 const state = new Map();
 const IDLE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 let botInstance = null;
 let isBroadcastingActive = false;
+const pendingGroupMaterialOwners = new Map();
 
 function getState(chatId) {
   const now = Date.now();
@@ -74,6 +71,7 @@ function getState(chatId) {
       quiz: null,
       messageId: null,
       history: [],
+      ownerUserId: null,
       lastActivity: now,
     });
   }
@@ -89,6 +87,32 @@ function setState(chatId, patch) {
   const s = getState(chatId);
   Object.assign(s, patch, { lastActivity: Date.now() });
   return s;
+}
+
+function isGroupChat(chat) {
+  return Boolean(chat && (chat.type === 'group' || chat.type === 'supergroup'));
+}
+
+function hasGroupSessionData(s) {
+  return Boolean(s && (s.material || s.imageBase64 || s.quiz || (Array.isArray(s.history) && s.history.length)));
+}
+
+function canAccessGroupSession(chat, s, userId) {
+  if (!isGroupChat(chat)) return true;
+  const pendingOwner = pendingGroupMaterialOwners.get(chat.id);
+  if (pendingOwner && String(pendingOwner.userId) !== String(userId)) return false;
+  if (!hasGroupSessionData(s)) return true;
+  const ownerUserId = s.ownerUserId ?? s.materialOwnerId;
+  return ownerUserId !== null && ownerUserId !== undefined && String(ownerUserId) === String(userId);
+}
+
+function denyGroupSessionAccess(bot, chatId, lang, callbackQueryId) {
+  const text = lang === 'id' ? 'Materi ini sedang dipakai user lain.' : 'This material belongs to another user.';
+  if (callbackQueryId && typeof bot.answerCallbackQuery === 'function') {
+    bot.answerCallbackQuery(callbackQueryId, { text, show_alert: true }).catch(() => {});
+  } else {
+    bot.sendMessage(chatId, text);
+  }
 }
 
 function cleanupIdleUsers(ttlMs = IDLE_TTL_MS) {
@@ -275,6 +299,11 @@ function register(bot) {
     const lang = getUserLanguage(userId);
     const s = getState(chatId);
 
+    if (!canAccessGroupSession(msg.chat, s, userId)) {
+      denyGroupSessionAccess(bot, chatId, lang);
+      return;
+    }
+
     // Concurrency check
     if (s.state === 'QUIZ_ACTIVE' || s.state === 'EXPLAIN_ACTIVE') {
       bot.sendMessage(chatId, t(lang, 'processing'));
@@ -308,6 +337,7 @@ function register(bot) {
       setState(chatId, {
         material: cleanMaterial,
         imageBase64: null,
+        ownerUserId: isGroupChat(msg.chat) ? userId : null,
       });
       await handleQuiz(chatId, userId);
       return;
@@ -327,6 +357,7 @@ function register(bot) {
       setState(chatId, {
         material: historyMaterial,
         imageBase64: null,
+        ownerUserId: isGroupChat(msg.chat) ? userId : null,
       });
       await handleQuiz(chatId, userId);
       return;
@@ -345,6 +376,11 @@ function register(bot) {
     const userId = msg.from ? msg.from.id : chatId;
     const lang = getUserLanguage(userId);
     const s = getState(chatId);
+
+    if (!canAccessGroupSession(msg.chat, s, userId)) {
+      denyGroupSessionAccess(bot, chatId, lang);
+      return;
+    }
 
     if (s.state === 'QUIZ_ACTIVE' || s.state === 'EXPLAIN_ACTIVE') {
       bot.sendMessage(chatId, t(lang, 'processing'));
@@ -374,6 +410,7 @@ function register(bot) {
       setState(chatId, {
         material: cleanMaterial,
         imageBase64: null,
+        ownerUserId: isGroupChat(msg.chat) ? userId : null,
       });
       await handleExplain(chatId, cleanMaterial, null, userId);
       return;
@@ -403,6 +440,11 @@ function register(bot) {
     const chatId = msg.chat.id;
     const userId = msg.from ? msg.from.id : chatId;
     const lang = getUserLanguage(userId);
+    const s = getState(chatId);
+    if (!canAccessGroupSession(msg.chat, s, userId)) {
+      denyGroupSessionAccess(bot, chatId, lang);
+      return;
+    }
     clearHistory(chatId);
     setState(chatId, {
       state: 'IDLE',
@@ -410,6 +452,7 @@ function register(bot) {
       messageId: null,
       material: '',
       imageBase64: null,
+      ownerUserId: null,
     });
     bot.sendMessage(
       chatId,
@@ -421,8 +464,13 @@ function register(bot) {
     const chatId = msg.chat.id;
     const userId = msg.from ? msg.from.id : chatId;
     const lang = getUserLanguage(userId);
+    const s = getState(chatId);
+    if (!canAccessGroupSession(msg.chat, s, userId)) {
+      denyGroupSessionAccess(bot, chatId, lang);
+      return;
+    }
     clearHistory(chatId);
-    setState(chatId, { state: 'IDLE', quiz: null, messageId: null, imageBase64: null });
+    setState(chatId, { state: 'IDLE', quiz: null, messageId: null, imageBase64: null, material: '', ownerUserId: null });
     bot.sendMessage(
       chatId,
       t(lang, 'start'),
@@ -555,6 +603,11 @@ function register(bot) {
     const lang = getUserLanguage(userId);
     const s = getState(chatId);
 
+    if (!canAccessGroupSession(msg.chat, s, userId)) {
+      denyGroupSessionAccess(bot, chatId, lang);
+      return;
+    }
+
     const isPhoto = Array.isArray(msg.photo) && msg.photo.length > 0;
     const isImageDoc =
       msg.document &&
@@ -597,7 +650,8 @@ function register(bot) {
     }
 
     if (isImage) {
-      if (!canUploadImage(userId)) {
+      const imageReservation = tryReserveQuota(userId, 'image');
+      if (!imageReservation) {
         bot.sendMessage(
           chatId,
           t(lang, 'quota_image_exhausted')
@@ -605,21 +659,35 @@ function register(bot) {
         return;
       }
 
-      clearHistory(chatId);
+      let pendingGroupOwnerId = null;
+      if (isGroupChat(msg.chat)) {
+        const pending = pendingGroupMaterialOwners.get(chatId);
+        pendingGroupOwnerId = userId;
+        if (pending) {
+          pending.count += 1;
+        } else {
+          pendingGroupMaterialOwners.set(chatId, { userId, count: 1 });
+        }
+      }
+
       try {
         const fileId = isPhoto ? msg.photo[msg.photo.length - 1].file_id : msg.document.file_id;
         const mimeType = isImageDoc ? msg.document.mime_type : 'image/jpeg';
         const imageBase64 = await downloadTelegramImageAsBase64(bot, fileId, mimeType);
         const userText = typeof msg.caption === 'string' ? msg.caption.trim() : '';
         const cleanMaterial = userText.slice(0, 1500); // Cap input at 1500 characters
-        recordImageUsage(userId);
+        if (!commitQuotaReservation(imageReservation)) {
+          throw new Error('Image quota reservation expired before processing completed');
+        }
 
+        clearHistory(chatId);
         setState(chatId, {
           state: 'IDLE',
           quiz: null,
           messageId: null,
           material: cleanMaterial,
           imageBase64,
+          ownerUserId: isGroupChat(msg.chat) ? userId : null,
         });
 
         bot.sendMessage(
@@ -628,8 +696,17 @@ function register(bot) {
           { reply_markup: getChoiceKeyboard(lang) }
         );
       } catch (err) {
+        releaseQuotaReservation(imageReservation);
         console.error('Failed to process incoming image:', err.message);
         bot.sendMessage(chatId, t(lang, 'image_download_failed'));
+      } finally {
+        if (pendingGroupOwnerId !== null) {
+          const pending = pendingGroupMaterialOwners.get(chatId);
+          if (pending && String(pending.userId) === String(pendingGroupOwnerId)) {
+            pending.count -= 1;
+            if (pending.count <= 0) pendingGroupMaterialOwners.delete(chatId);
+          }
+        }
       }
       return;
     }
@@ -651,6 +728,7 @@ function register(bot) {
       setState(chatId, {
         material: cleanMaterial,
         imageBase64: null,
+        ownerUserId: isGroupChat(msg.chat) ? userId : null,
       });
       await handleExplain(chatId, cleanMaterial, null, userId);
       return;
@@ -664,6 +742,7 @@ function register(bot) {
         messageId: null,
         material: cleanMaterial,
         imageBase64: null,
+        ownerUserId: isGroupChat(msg.chat) ? userId : null,
       });
 
       bot.sendMessage(
@@ -685,6 +764,7 @@ function register(bot) {
       messageId: null,
       material: cleanMaterial,
       imageBase64: null,
+      ownerUserId: isGroupChat(msg.chat) ? userId : null,
     });
 
     bot.sendMessage(
@@ -719,6 +799,11 @@ function register(bot) {
 
       // Choice: quiz vs explain
       if (data === 'CHOICE_QUIZ' || data === 'CHOICE_EXPLAIN') {
+        if (!canAccessGroupSession(query.message.chat, s, userId)) {
+          denyGroupSessionAccess(bot, chatId, lang, query.id);
+          return;
+        }
+
         if (s.state === 'QUIZ_ACTIVE' || s.state === 'EXPLAIN_ACTIVE') {
           await bot.answerCallbackQuery(query.id, { text: t(lang, 'processing') });
           return;
@@ -778,11 +863,9 @@ function register(bot) {
         const answer = data.slice(4); // 'A'..'D'
 
         // Check if group quiz belongs to another user
-        if (s.quizUserId && String(userId) !== String(s.quizUserId)) {
-          await bot.answerCallbackQuery(query.id, {
-            text: lang === 'id' ? 'Soal ini untuk user lain!' : 'This quiz belongs to another user!',
-            show_alert: true,
-          }).catch(() => {});
+        if (!canAccessGroupSession(query.message.chat, s, userId) ||
+            (s.quizUserId && String(userId) !== String(s.quizUserId))) {
+          denyGroupSessionAccess(bot, chatId, lang, query.id);
           return;
         }
 
@@ -872,8 +955,6 @@ function register(bot) {
           `Pertanyaan kuis yang DIKUNCI (JANGAN diubah):\n${quiz.question}\n\nPilihan:\n${optionsText}\n\n` +
           `Pesan user: "${cleanMsg}"`;
       const reply = await ask(prompt, getHintPrompt(lang), {
-        primaryModel: MODEL_DEEPSEEK,
-        fallbackModel: MODEL_MIMO,
         maxTokens: 400,
         timeoutMs: 30000,
         temperature: 0.2,
@@ -900,28 +981,34 @@ function register(bot) {
     }
 
     const s = getState(chatId);
+    const reservation = tryReserveQuota(uid, 'explain');
+    if (!reservation) {
+      bot.sendMessage(chatId, t(lang, 'quota_explain_exhausted'));
+      return;
+    }
+    let reservationCommitted = false;
     setState(chatId, { state: 'EXPLAIN_ACTIVE' });
-    reserveQuota(uid, 'explain');
     const typing = setInterval(() => bot.sendChatAction(chatId, 'typing').catch(() => {}), 4000);
 
     try {
       const cleanQuestion = (question || '').slice(0, 1500);
-      const reply = await ask(cleanQuestion, getExplainPrompt(lang), {
-        primaryModel: MODEL_DEEPSEEK,
-        fallbackModel: MODEL_MIMO,
-        maxTokens: 2500,
-        timeoutMs: 75000,
-        history: s.history,
+    const reply = await ask(cleanQuestion, getExplainPrompt(lang), {
+      maxTokens: 2500,
+      timeoutMs: 75000,
+      history: s.history,
         temperature: 0.2,
       });
 
       appendHistory(chatId, 'user', cleanQuestion);
       appendHistory(chatId, 'assistant', reply);
-      recordExplainUsage(uid);
+      if (!commitQuotaReservation(reservation)) {
+        throw new Error('Explain quota reservation could not be committed');
+      }
+      reservationCommitted = true;
       setState(chatId, { state: 'IDLE' });
       await sendSmart(bot, chatId, cleanMarkdown(reply));
     } catch (e) {
-      releaseQuota(uid, 'explain');
+      if (!reservationCommitted) releaseQuotaReservation(reservation);
       console.error('Follow-up error:', e);
       setState(chatId, { state: 'IDLE' });
       bot.sendMessage(chatId, t(lang, 'ai_busy')).catch(() => {});
@@ -934,17 +1021,25 @@ function register(bot) {
     const uid = userId || chatId;
     const lang = getUserLanguage(uid);
     const s = getState(chatId);
+    const reservation = tryReserveQuota(uid, 'quiz');
+    if (!reservation) {
+      bot.sendMessage(chatId, t(lang, 'quota_quiz_exhausted'));
+      return;
+    }
+    let reservationCommitted = false;
     setState(chatId, { state: 'QUIZ_ACTIVE' });
-    reserveQuota(uid, 'quiz');
     bot.sendMessage(chatId, t(lang, 'generating_quiz'));
     const typing = setInterval(() => bot.sendChatAction(chatId, 'typing').catch(() => {}), 4000);
 
     try {
       const quiz = await generateQuiz(s.material, s.imageBase64, { lang });
+      if (!commitQuotaReservation(reservation)) {
+        throw new Error('Quiz quota reservation could not be committed');
+      }
+      reservationCommitted = true;
       const sent = await sendSmart(bot, chatId, buildQuestionText(quiz, lang), {
         reply_markup: buildQuizKeyboard(),
       });
-      recordQuizUsage(uid);
       setState(chatId, {
         state: 'AWAITING_ANSWER',
         quiz,
@@ -954,7 +1049,7 @@ function register(bot) {
         hintCount: 0,
       });
     } catch (e) {
-      releaseQuota(uid, 'quiz');
+      if (!reservationCommitted) releaseQuotaReservation(reservation);
       console.error('Quiz generation error:', e);
       setState(chatId, { state: 'IDLE', quiz: null, imageBase64: null });
       bot.sendMessage(chatId, t(lang, 'ai_busy')).catch(() => {});
@@ -966,8 +1061,13 @@ function register(bot) {
   async function handleExplain(chatId, material, imageBase64 = null, userId = null) {
     const uid = userId || chatId;
     const lang = getUserLanguage(uid);
+    const reservation = tryReserveQuota(uid, 'explain');
+    if (!reservation) {
+      bot.sendMessage(chatId, t(lang, 'quota_explain_exhausted'));
+      return;
+    }
+    let reservationCommitted = false;
     setState(chatId, { state: 'EXPLAIN_ACTIVE' });
-    reserveQuota(uid, 'explain');
     bot.sendMessage(chatId, t(lang, 'explaining'));
     const typing = setInterval(() => bot.sendChatAction(chatId, 'typing').catch(() => {}), 4000);
 
@@ -985,8 +1085,11 @@ function register(bot) {
             appendHistory(chatId, 'user', userDescriptor);
           }
           appendHistory(chatId, 'assistant', cached);
+          if (!commitQuotaReservation(reservation)) {
+            throw new Error('Explain quota reservation could not be committed');
+          }
+          reservationCommitted = true;
           await sendSmart(bot, chatId, cleanMarkdown(cached));
-          recordExplainUsage(uid);
           setState(chatId, { state: 'IDLE', imageBase64: null });
           return;
         }
@@ -994,8 +1097,6 @@ function register(bot) {
 
       const complexity = classifyComplexity(trimmed);
       const isHeavy = Boolean(imageBase64) || complexity === 'heavy';
-      const primaryModel = MODEL_DEEPSEEK;
-      const fallbackModel = imageBase64 ? null : MODEL_MIMO;
       const maxTokens = isHeavy ? 3200 : 2500;
       const timeoutMs = isHeavy ? 90000 : 75000;
       const isEn = lang === 'en';
@@ -1007,7 +1108,7 @@ function register(bot) {
       const explanation = await ask(
         prompt,
         getExplainPrompt(lang),
-        { primaryModel, fallbackModel, maxTokens, timeoutMs, imageBase64, temperature: 0.2 }
+        { maxTokens, timeoutMs, imageBase64, temperature: 0.2 }
       );
 
       if (cacheKey) {
@@ -1020,11 +1121,14 @@ function register(bot) {
       }
       appendHistory(chatId, 'assistant', explanation);
 
+      if (!commitQuotaReservation(reservation)) {
+        throw new Error('Explain quota reservation could not be committed');
+      }
+      reservationCommitted = true;
       await sendSmart(bot, chatId, cleanMarkdown(explanation));
-      recordExplainUsage(uid);
       setState(chatId, { state: 'IDLE', imageBase64: null });
     } catch (e) {
-      releaseQuota(uid, 'explain');
+      if (!reservationCommitted) releaseQuotaReservation(reservation);
       console.error('Explain error:', e);
       setState(chatId, { state: 'IDLE', imageBase64: null });
       bot.sendMessage(chatId, t(lang, 'ai_busy')).catch(() => {});

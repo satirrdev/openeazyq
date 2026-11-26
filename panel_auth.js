@@ -2,12 +2,12 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const util = require('util');
+const { ensureSecureDirectory, pathExists, atomicWriteFile, readJsonFile } = require('./secure_storage');
 
 const scryptAsync = util.promisify(crypto.scrypt);
 
 const DATA_DIR = path.join(__dirname, 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'panel_config.json');
-const TMP_FILE = path.join(DATA_DIR, 'panel_config.json.tmp');
 const SESSION_TTL_MS = 86400000; // 24 hours
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
@@ -17,9 +17,7 @@ const loginFailures = new Map();
 let cachedConfig = null;
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  ensureSecureDirectory(DATA_DIR);
 }
 
 function hashPassword(password, salt) {
@@ -33,28 +31,24 @@ async function hashPasswordAsync(password, salt) {
 
 function savePanelConfig(cfg) {
   ensureDataDir();
-  fs.writeFileSync(TMP_FILE, JSON.stringify(cfg, null, 2), 'utf8');
-  fs.renameSync(TMP_FILE, CONFIG_FILE);
+  atomicWriteFile(CONFIG_FILE, JSON.stringify(cfg, null, 2));
   cachedConfig = cfg;
 }
 
 function loadPanelConfig() {
   ensureDataDir();
-  if (fs.existsSync(CONFIG_FILE)) {
-    try {
-      const raw = fs.readFileSync(CONFIG_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (
-        parsed &&
-        typeof parsed.salt === 'string' &&
-        (typeof parsed.passwordHash === 'string' || typeof parsed.hash === 'string')
-      ) {
-        cachedConfig = parsed;
-        return cachedConfig;
-      }
-    } catch (err) {
-      console.error('Failed to parse panel_config.json, reinitializing default:', err.message || err);
+  if (pathExists(CONFIG_FILE)) {
+    const parsed = readJsonFile(CONFIG_FILE);
+    if (
+      !parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+      typeof parsed.salt !== 'string' ||
+      !(typeof parsed.passwordHash === 'string' || typeof parsed.hash === 'string')
+    ) {
+      throw new Error('Corrupt panel_config.json; refusing to restore bootstrap credentials');
     }
+    fs.chmodSync(CONFIG_FILE, 0o600);
+    cachedConfig = parsed;
+    return cachedConfig;
   }
 
   const salt = crypto.randomBytes(16).toString('hex');
@@ -70,7 +64,7 @@ function loadPanelConfig() {
 }
 
 function getConfig() {
-  if (!cachedConfig || !fs.existsSync(CONFIG_FILE)) {
+  if (!cachedConfig || !pathExists(CONFIG_FILE)) {
     cachedConfig = loadPanelConfig();
   }
   return cachedConfig;
@@ -137,9 +131,11 @@ function changePassword(newPassword) {
     throw new Error('New password must be a string with at least 4 characters');
   }
 
+  const currentConfig = pathExists(CONFIG_FILE) ? loadPanelConfig() : getConfig();
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = hashPassword(newPassword, salt);
   const newConfig = {
+    ...currentConfig,
     salt,
     passwordHash: hash,
     hash,

@@ -2,6 +2,7 @@ const assert = require('assert').strict;
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { decryptBuffer, getEncryptionKeyFromEnv } = require('../secure_storage');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
@@ -70,8 +71,28 @@ async function runTests() {
   try {
     // 1. Server lifecycle test
     console.log('Test 1: Starting panel HTTP server on port ' + TEST_PORT + '...');
-    server = panel.startPanelServer(TEST_PORT);
+    const originalListen = http.Server.prototype.listen;
+    const originalListenDescriptor = Object.getOwnPropertyDescriptor(http.Server.prototype, 'listen');
+    http.Server.prototype.listen = function (...args) {
+      if (args[0] === TEST_PORT && args[1] === '0.0.0.0') args[1] = '127.0.0.1';
+      return originalListen.apply(this, args);
+    };
+    try {
+      server = panel.startPanelServer(TEST_PORT);
+    } finally {
+      if (originalListenDescriptor) {
+        Object.defineProperty(http.Server.prototype, 'listen', originalListenDescriptor);
+      } else {
+        delete http.Server.prototype.listen;
+      }
+    }
     assert.ok(server, 'Server instance should be returned');
+    await new Promise((resolve, reject) => {
+      if (server.listening) return resolve();
+      server.once('listening', resolve);
+      server.once('error', reject);
+    });
+    assert.equal(server.address().address, '127.0.0.1', 'Test panel must listen on loopback only');
     console.log('  Passed Test 1.\n');
 
     // 2. Unauthenticated access tests
@@ -174,7 +195,17 @@ async function runTests() {
 
     assert.strictEqual(panel.getClientIp({ headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' } }), '1.2.3.4');
     assert.strictEqual(panel.getClientIp({ socket: { remoteAddress: '127.0.0.1' } }), '127.0.0.1');
-    assert.strictEqual(panel.getClientIp({ headers: { 'x-forwarded-for': '1.2.3.4' }, socket: { remoteAddress: '203.0.113.195' } }), '203.0.113.195');
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      assert.strictEqual(
+        panel.getClientIp({ headers: { 'x-forwarded-for': '1.2.3.4' }, socket: { remoteAddress: '203.0.113.195' } }),
+        '203.0.113.195',
+      );
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+    }
     console.log('  Passed Test 3b.\n');
 
     // 4. Global limit customization API test (1 to infinity)
@@ -359,8 +390,8 @@ async function runTests() {
     assert.strictEqual(deleteProvRes.statusCode, 200);
     console.log('  Passed Test 6.\n');
 
-    // 7. Zero-dependency PKZIP backup download API test
-    console.log('Test 7: Testing PKZIP backup download endpoint...');
+    // 7. Encrypted backup download API test
+    console.log('Test 7: Testing encrypted backup download endpoint...');
     const backupRes = await request({
       hostname: '127.0.0.1',
       port: TEST_PORT,
@@ -369,14 +400,12 @@ async function runTests() {
       headers: { Authorization: `Bearer ${authToken}` },
     });
     assert.strictEqual(backupRes.statusCode, 200);
-    assert.strictEqual(backupRes.headers['content-type'], 'application/zip');
-    assert.ok(backupRes.headers['content-disposition'].includes('attachment; filename='));
-    assert.ok(backupRes.buffer.length > 100, 'Backup ZIP buffer must not be empty');
-    // Verify PKZIP magic bytes: 0x50, 0x4B, 0x03, 0x04
-    assert.strictEqual(backupRes.buffer[0], 0x50, 'ZIP byte 0 must be 0x50 (P)');
-    assert.strictEqual(backupRes.buffer[1], 0x4b, 'ZIP byte 1 must be 0x4B (K)');
-    assert.strictEqual(backupRes.buffer[2], 0x03, 'ZIP byte 2 must be 0x03');
-    assert.strictEqual(backupRes.buffer[3], 0x04, 'ZIP byte 3 must be 0x04');
+    assert.strictEqual(backupRes.headers['content-type'], 'application/octet-stream');
+    assert.match(backupRes.headers['content-disposition'], /attachment; filename="[^"]+\.zip\.enc"/);
+    assert.ok(backupRes.buffer.length > 100, 'Encrypted backup buffer must not be empty');
+    assert.strictEqual(backupRes.buffer.subarray(0, 4).toString('ascii'), 'OEBK');
+    const zip = decryptBuffer(backupRes.buffer, getEncryptionKeyFromEnv());
+    assert.strictEqual(zip.readUInt32LE(0), 0x04034b50, 'Decrypted content must be a PKZIP archive');
     console.log('  Passed Test 7.\n');
 
     // 8. Password change and session termination

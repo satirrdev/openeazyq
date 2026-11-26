@@ -1,5 +1,7 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const { ensureSecureDirectory, pathExists, atomicWriteFile, readJsonFile } = require('./secure_storage');
 
 const DAILY_QUIZ_LIMIT = 5;
 const DAILY_EXPLAIN_LIMIT = 15;
@@ -17,17 +19,21 @@ let globalLimits = {
 
 function loadLimitsFromConfig() {
   const configPath = path.join(DATA_DIR, 'panel_config.json');
-  if (fs.existsSync(configPath)) {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (cfg && typeof cfg.limits === 'object' && cfg.limits !== null) {
-        globalLimits = {
-          quiz: cfg.limits.quiz !== undefined ? parseLimit(cfg.limits.quiz, DAILY_QUIZ_LIMIT) : DAILY_QUIZ_LIMIT,
-          explain: cfg.limits.explain !== undefined ? parseLimit(cfg.limits.explain, DAILY_EXPLAIN_LIMIT) : DAILY_EXPLAIN_LIMIT,
-          image: cfg.limits.image !== undefined ? parseLimit(cfg.limits.image, DAILY_IMAGE_LIMIT) : DAILY_IMAGE_LIMIT,
-        };
-      }
-    } catch (_) {}
+  if (pathExists(configPath)) {
+    const cfg = readJsonFile(configPath);
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+      throw new Error('Corrupt panel_config.json; refusing to reset configuration');
+    }
+    if (cfg.limits !== undefined && (!cfg.limits || typeof cfg.limits !== 'object' || Array.isArray(cfg.limits))) {
+      throw new Error('Corrupt panel_config.json limits; refusing to apply default quotas');
+    }
+    if (cfg.limits) {
+      globalLimits = {
+        quiz: parseStoredLimit(cfg.limits.quiz, DAILY_QUIZ_LIMIT, 'quiz'),
+        explain: parseStoredLimit(cfg.limits.explain, DAILY_EXPLAIN_LIMIT, 'explain'),
+        image: parseStoredLimit(cfg.limits.image, DAILY_IMAGE_LIMIT, 'image'),
+      };
+    }
   }
 }
 
@@ -42,6 +48,19 @@ function parseLimit(val, fallback) {
   return !isNaN(n) && n >= 0 ? Math.floor(n) : fallback;
 }
 
+function parseStoredLimit(val, fallback, name) {
+  if (val === undefined) return fallback;
+  if (
+    val === null || val === Infinity || val === -1 ||
+    (typeof val === 'string' && ['unlimited', 'infinity', '-1'].includes(val.trim().toLowerCase()))
+  ) {
+    return Infinity;
+  }
+  const n = typeof val === 'number' ? val : (typeof val === 'string' && val.trim() ? Number(val) : NaN);
+  if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+  throw new Error(`Corrupt panel_config.json ${name} quota limit; refusing to apply defaults`);
+}
+
 loadLimitsFromConfig();
 
 function getGlobalLimits() {
@@ -54,12 +73,12 @@ function setGlobalLimits(limits) {
     throw new Error('Limits harus berupa objek');
   }
   const configPath = path.join(DATA_DIR, 'panel_config.json');
-  const tmpPath = path.join(DATA_DIR, 'panel_config.json.tmp');
   let cfg = {};
-  if (fs.existsSync(configPath)) {
-    try {
-      cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    } catch (_) {}
+  if (pathExists(configPath)) {
+    cfg = readJsonFile(configPath);
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+      throw new Error('Corrupt panel_config.json; refusing to overwrite configuration');
+    }
   }
 
   const updatedLimits = {
@@ -69,11 +88,9 @@ function setGlobalLimits(limits) {
   };
 
   cfg.limits = updatedLimits;
-  globalLimits = updatedLimits;
-
   ensureDataDir();
-  fs.writeFileSync(tmpPath, JSON.stringify(cfg, null, 2), 'utf8');
-  fs.renameSync(tmpPath, configPath);
+  atomicWriteFile(configPath, JSON.stringify(cfg, null, 2));
+  globalLimits = updatedLimits;
   return { ...globalLimits };
 }
 
@@ -143,43 +160,39 @@ function setUserLimits(userId, limits) {
 }
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  ensureSecureDirectory(DATA_DIR);
 }
 
 let lastUsersFileMtime = 0;
 
 function syncUsersFromDisk() {
   ensureDataDir();
-  if (!fs.existsSync(USERS_FILE)) return;
-  try {
-    const stat = fs.statSync(USERS_FILE);
-    if (stat.mtimeMs > lastUsersFileMtime) {
-      const data = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-      if (data && typeof data === 'object') {
-        for (const k of Object.keys(users)) {
-          if (!data[k]) delete users[k];
-        }
-        for (const [k, v] of Object.entries(data)) {
-          users[k] = v;
-        }
-        lastUsersFileMtime = stat.mtimeMs;
-      }
+  if (!pathExists(USERS_FILE)) return;
+  const stat = fs.statSync(USERS_FILE);
+  if (stat.mtimeMs > lastUsersFileMtime) {
+    const data = readJsonFile(USERS_FILE);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Corrupt users.json; refusing to reset user state');
     }
-  } catch (_) {}
+    for (const k of Object.keys(users)) {
+      if (!Object.prototype.hasOwnProperty.call(data, k)) delete users[k];
+    }
+    for (const [k, v] of Object.entries(data)) {
+      users[k] = v;
+    }
+    lastUsersFileMtime = stat.mtimeMs;
+  }
 }
 
 function loadUsers() {
   ensureDataDir();
-  if (fs.existsSync(USERS_FILE)) {
-    try {
-      lastUsersFileMtime = fs.statSync(USERS_FILE).mtimeMs;
-      return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-    } catch (e) {
-      console.error('Failed to parse users.json, starting empty store:', e);
-      return {};
+  if (pathExists(USERS_FILE)) {
+    const data = readJsonFile(USERS_FILE);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Corrupt users.json; refusing to reset user state');
     }
+    lastUsersFileMtime = fs.statSync(USERS_FILE).mtimeMs;
+    return data;
   }
   return {};
 }
@@ -188,8 +201,7 @@ const users = loadUsers();
 
 function saveUsers() {
   ensureDataDir();
-  fs.writeFileSync(TMP_FILE, JSON.stringify(users, null, 2), 'utf8');
-  fs.renameSync(TMP_FILE, USERS_FILE);
+  atomicWriteFile(USERS_FILE, JSON.stringify(users, null, 2));
   try {
     lastUsersFileMtime = fs.statSync(USERS_FILE).mtimeMs;
   } catch (_) {}
@@ -233,15 +245,23 @@ function getUser(userId) {
 const pendingQuiz = new Map();
 const pendingExplain = new Map();
 const pendingImage = new Map();
+const quotaReservations = new Map();
+
+function getPendingMap(type) {
+  if (type === 'quiz') return pendingQuiz;
+  if (type === 'explain') return pendingExplain;
+  if (type === 'image') return pendingImage;
+  throw new Error('Unknown quota type');
+}
 
 function reserveQuota(userId, type = 'quiz') {
-  const map = type === 'quiz' ? pendingQuiz : (type === 'explain' ? pendingExplain : pendingImage);
+  const map = getPendingMap(type);
   const id = String(userId);
   map.set(id, (map.get(id) || 0) + 1);
 }
 
 function releaseQuota(userId, type = 'quiz') {
-  const map = type === 'quiz' ? pendingQuiz : (type === 'explain' ? pendingExplain : pendingImage);
+  const map = getPendingMap(type);
   const id = String(userId);
   const cur = map.get(id) || 0;
   if (cur <= 1) {
@@ -273,6 +293,57 @@ function canUploadImage(userId) {
   const limit = getImageLimit(userId);
   const inFlight = pendingImage.get(String(userId)) || 0;
   return isPremium || limit === Infinity || (user.imageCount + inFlight) < limit;
+}
+
+function tryReserveQuota(userId, type = 'quiz') {
+  const allowed = type === 'quiz'
+    ? canTakeQuiz(userId)
+    : type === 'explain'
+      ? canExplain(userId)
+      : type === 'image'
+      ? canUploadImage(userId)
+      : false;
+  if (!allowed) return null;
+  const token = crypto.randomBytes(32).toString('hex');
+  reserveQuota(userId, type);
+  quotaReservations.set(token, { userId: String(userId), type });
+  return token;
+}
+
+function releaseQuotaReservation(token) {
+  if (typeof token !== 'string') return false;
+  const reservation = quotaReservations.get(token);
+  if (!reservation) return false;
+  quotaReservations.delete(token);
+  releaseQuota(reservation.userId, reservation.type);
+  return true;
+}
+
+function commitQuotaReservation(token) {
+  if (typeof token !== 'string') return false;
+  const reservation = quotaReservations.get(token);
+  if (!reservation) return false;
+
+  const user = getUser(reservation.userId);
+  const field = reservation.type === 'quiz'
+    ? 'quizCount'
+    : reservation.type === 'explain'
+      ? 'explainCount'
+      : 'imageCount';
+  const previousCount = user[field];
+  user[field] = (Number.isFinite(previousCount) ? previousCount : 0) + 1;
+  user.lastQuizDate = getTodayWIB();
+
+  try {
+    saveUsers();
+  } catch (error) {
+    user[field] = previousCount;
+    throw error;
+  }
+
+  quotaReservations.delete(token);
+  releaseQuota(reservation.userId, reservation.type);
+  return true;
 }
 
 function getUserLanguage(userId) {
@@ -458,6 +529,9 @@ module.exports = {
   canTakeQuiz,
   canExplain,
   canUploadImage,
+  tryReserveQuota,
+  commitQuotaReservation,
+  releaseQuotaReservation,
   reserveQuota,
   releaseQuota,
   recordQuizUsage,

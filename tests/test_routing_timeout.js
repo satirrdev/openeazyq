@@ -23,11 +23,9 @@
  * 8. Conversation Memory, Sliding Window, Reset Triggers & Follow-up Routing
  */
 
-// Ensure environment variables are present before requiring dependencies
+// Provide an API key before requiring dependencies; test models come from an explicit registry fixture.
 process.env.AI_API_KEY = process.env.AI_API_KEY || 'test-mock-api-key';
 process.env.AI_BASE_URL = process.env.AI_BASE_URL || 'https://api.test-mock.local/v1';
-process.env.AI_MODEL_NAME = process.env.AI_MODEL_NAME || 'deepseek-v4.1-flash:free';
-process.env.AI_FALLBACK_MODEL_NAME = process.env.AI_FALLBACK_MODEL_NAME || 'mimo-v2.6-flash:free';
 
 const assert = require('assert').strict;
 const { performance } = require('perf_hooks');
@@ -59,6 +57,48 @@ if (fs.existsSync(PROVIDERS_FILE)) {
     fs.unlinkSync(PROVIDERS_FILE);
   } catch (_) {}
 }
+
+// Use an explicit registry fixture rather than environment-selected models.
+const MODEL_DEEPSEEK = 'deepseek-v4.1-flash:free';
+const MODEL_MIMO = 'mimo-v2.6-flash:free';
+const TEST_PROVIDER_REGISTRY = [
+  {
+    id: 'test_primary',
+    name: 'Test Primary',
+    type: 'openai',
+    baseURL: 'https://api.test-mock.local/v1',
+    apiKey: 'test-mock-api-key',
+    model: MODEL_DEEPSEEK,
+    supportsVision: true,
+    enabled: true,
+    status: 'active',
+    lastChecked: 0,
+    lastLatencyMs: 0,
+    lastError: null,
+    disabledUntil: 0,
+  },
+  {
+    id: 'test_fallback',
+    name: 'Test Fallback',
+    type: 'openai',
+    baseURL: 'https://api.test-mock.local/v1',
+    apiKey: 'test-mock-api-key',
+    model: MODEL_MIMO,
+    supportsVision: false,
+    enabled: true,
+    status: 'active',
+    lastChecked: 0,
+    lastLatencyMs: 0,
+    lastError: null,
+    disabledUntil: 0,
+  },
+];
+const providersModule = require('../providers');
+function resetTestProviderRegistry() {
+  fs.writeFileSync(PROVIDERS_FILE, JSON.stringify(TEST_PROVIDER_REGISTRY, null, 2), 'utf8');
+  providersModule.reloadProviders();
+}
+resetTestProviderRegistry();
 
 function restorePersistenceState() {
   try {
@@ -106,10 +146,6 @@ const {
   extractJson,
   stripFences,
   ERROR_MSG,
-  MODEL_DEEPSEEK,
-  MODEL_MIMO,
-  PRIMARY_MODEL,
-  FALLBACK_MODEL,
 } = require('../llm');
 
 const {
@@ -1511,7 +1547,7 @@ function registerAllSuites() {
 
     test('7.5 In-memory imageBase64 is cleared after handleQuiz completes', async () => {
       const { handlers } = createMockBot();
-      const chatId = 390000 + Math.floor(Math.random() * 10000);
+      const chatId = 390001;
 
       mockHandler = async () => ({
         choices: [
@@ -1545,6 +1581,7 @@ function registerAllSuites() {
       const s = getState(chatId);
       assert.strictEqual(s.state, 'AWAITING_ANSWER');
       assert.strictEqual(s.imageBase64, null, 'imageBase64 must be nullified to prevent memory leaks');
+      assert.strictEqual(store.getUser(chatId).quizCount, 1, 'Successful quiz must commit its reservation exactly once');
     });
 
     test('7.6 In-memory imageBase64 is cleared after handleExplain completes', async () => {
@@ -1997,7 +2034,7 @@ function registerAllSuites() {
 async function runAllTests() {
   const testChatIds = [
     2001, 2002, 2003, 2004, 3001, 3002, 3003, 3005, 3006, 3007,
-    8002, 8003, 8004, 80051, 80052, 8006, 8007, 8009, 8010, 8011
+    8002, 8003, 8004, 80051, 80052, 8006, 8007, 8009, 8010, 8011, 390001
   ];
   for (const id of testChatIds) {
     const u = store.getUser(id);
@@ -2010,6 +2047,7 @@ async function runAllTests() {
 
   for (const s of registeredSuites) {
     for (const t of s.tests) {
+      resetTestProviderRegistry();
       const start = performance.now();
       const testRecord = { suite: s.name, name: t.name, status: 'PENDING', durationMs: 0, error: null };
       try {

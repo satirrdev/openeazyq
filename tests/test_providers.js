@@ -1,4 +1,5 @@
 process.env.NODE_ENV = 'test';
+process.env.ALLOW_PRIVATE_AI_HOSTS = 'true';
 
 const assert = require('assert').strict;
 const fs = require('fs');
@@ -183,7 +184,10 @@ async function runTests() {
           body: reqBody ? JSON.parse(reqBody) : null,
         });
 
-        if (req.url === '/v1/chat/completions') {
+        if (req.url.endsWith('/chat/completions') && req.headers.authorization === 'Bearer bad-key') {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: { message: 'Temporary provider outage' } }));
+        } else if (req.url === '/v1/chat/completions') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ choices: [{ message: { content: 'pong' } }] }));
         } else if (req.url === '/v1/messages') {
@@ -254,7 +258,7 @@ async function runTests() {
     assert.strictEqual(verifiedAnthropic.status, 'active');
     console.log('  Passed Test 7B (Anthropic probe success).');
 
-    // 7C: Probe failure & 1-hour quarantine
+    // 7C: Temporary probe failure & bounded quarantine
     requestLogs = [];
     const failingTest = providersModule.addProvider({
       name: 'Mock Failing',
@@ -263,18 +267,19 @@ async function runTests() {
       apiKey: 'bad-key',
       model: 'fail-model',
     });
-    // Update baseURL directly to trigger 500
-    providersModule.updateProvider(failingTest.id, { baseURL: testBaseURL.replace('/v1', '') }); // Will request /chat/completions (404)
+    // Update baseURL directly to trigger a transient 503 response
+    providersModule.updateProvider(failingTest.id, { baseURL: testBaseURL.replace('/v1', '') });
 
     const beforeProbeTime = Date.now();
     const probeFailResult = await providersModule.probeProvider(failingTest.id);
     assert.strictEqual(probeFailResult.success, false, 'Probe must return success: false on failure');
-    assert.ok(probeFailResult.error.includes('HTTP 404'), 'Error message must include HTTP status');
+    assert.ok(probeFailResult.error.includes('HTTP 503'), 'Error message must include HTTP status');
 
     const verifiedFailing = providersModule.getProvider(failingTest.id);
     assert.strictEqual(verifiedFailing.status, 'quarantined');
-    assert.ok(verifiedFailing.disabledUntil >= beforeProbeTime + 3500000, 'disabledUntil must be set ~1 hour ahead');
-    assert.ok(verifiedFailing.lastError.includes('HTTP 404'));
+    assert.ok(verifiedFailing.disabledUntil >= beforeProbeTime + 4 * 60 * 1000, 'temporary failure must trigger a bounded quarantine');
+    assert.ok(verifiedFailing.disabledUntil <= beforeProbeTime + 6 * 60 * 1000, 'quarantine must not exceed the five-minute cooldown');
+    assert.ok(verifiedFailing.lastError.includes('HTTP 503'));
     console.log('  Passed Test 7C (Failure and quarantine).');
 
     // Clean up mock providers

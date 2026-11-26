@@ -716,7 +716,7 @@ function getDashboardHtml() {
         <div class="card-title" style="margin-bottom: 0.5rem;">Quick System Actions</div>
         <div class="card-desc">Execute primary operational and maintenance tasks directly.</div>
         <div class="flex-row" style="flex-wrap: wrap;">
-          <a href="/api/backup/download" class="btn btn-primary" download>Download Backup Archive (.zip)</a>
+          <a href="/api/backup/download" class="btn btn-primary" download>Download Backup Archive (.zip.enc)</a>
           <button class="btn btn-secondary" onclick="triggerCheckAllProviders()">Probe All Providers</button>
           <button class="btn btn-secondary" onclick="switchTab('messaging')">Compose System Broadcast</button>
         </div>
@@ -1979,6 +1979,11 @@ async function handleApi(req, res, pathname) {
       if (!body.text || !body.text.trim()) {
         return sendJson(res, 400, { error: 'Broadcast message cannot be empty' });
       }
+      if (typeof bot.broadcastMessage !== 'function') {
+        return sendJson(res, 503, {
+          error: 'Broadcast is unavailable because the running bot module does not expose broadcastMessage.',
+        });
+      }
       const summary = await bot.broadcastMessage(body.text.trim());
       return sendJson(res, 200, summary);
     } catch (err) {
@@ -1992,7 +1997,7 @@ async function handleApi(req, res, pathname) {
     try {
       const archive = backup.createBackupArchive();
       res.writeHead(200, {
-        'Content-Type': 'application/zip',
+        'Content-Type': 'application/octet-stream',
         'Content-Disposition': `attachment; filename="${archive.filename}"`,
         'Content-Length': archive.buffer.length,
       });

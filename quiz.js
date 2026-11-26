@@ -1,4 +1,4 @@
-const { ask, extractJson, ERROR_MSG, MODEL_DEEPSEEK, MODEL_MIMO } = require('./llm');
+const { ask, extractJson, ERROR_MSG } = require('./llm');
 const { latexToUnicode } = require('./math');
 const { responseCache } = require('./cache');
 const {
@@ -68,8 +68,6 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
   }
 
   const complexity = classifyComplexity(material);
-  const primaryModel = MODEL_DEEPSEEK;
-  const fallbackModel = imageBase64 ? null : MODEL_MIMO;
   const timeoutMs = imageBase64 || complexity === 'heavy' ? 45000 : 30000;
   const systemPrompt = getQuizPrompt(lang);
 
@@ -88,8 +86,6 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
         attempt === 0 ? prompt : prompt + retrySuffix,
         systemPrompt,
         {
-          primaryModel,
-          fallbackModel,
           maxTokens: 800,
           timeoutMs,
           imageBase64,

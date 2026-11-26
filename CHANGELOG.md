@@ -1,7 +1,26 @@
 # Changelog
 
 All notable changes to GampangBot are documented in this file.
-This project adheres to Semantic Versioning.
+Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` are legacy labels and do not conform to strict SemVer.
+
+## [Unreleased]
+
+## [1.1.0] - 2026-11-26
+
+### Added
+- Added the isolated `npm test` runner: every legacy script gets a fresh temporary project/data copy, followed by serial Node tests in a separate sandbox. A regression test verifies the isolation.
+- Added a Node.js 22 GitHub Actions quality workflow using `npm ci`, the test suite, and a production audit gate for high-or-higher findings.
+- Added an operations runbook covering backup key provisioning, safe decryption and restore, panel exposure, and dependency advisory follow-up.
+- Documented safe `TRUST_PROXY` use for deployments behind a trusted reverse proxy.
+
+### Changed
+- Raised the supported Node.js minimum to 22 to match the locked SDK requirements and documented the standard test command.
+- Documented the AES-256-GCM backup envelope: `BACKUP_ENCRYPTION_KEY` must decode to 32 bytes, and generated archives use the `.zip.enc` extension.
+
+### Security and Follow-up
+- The accepted panel exposure risk remains unchanged: the fresh-install password, all-interface binding, and lack of enforced HTTPS / cookie `Secure` protections were not changed.
+- Palner updated the admin download route to return encrypted `.zip.enc` bytes as `application/octet-stream` and aligned the dashboard label to `.zip.enc`. The latest full `npm test` run (2026-11-26, Node v24.22.1) passed: all 8 legacy scripts passed, including quota tests 56/56 and routing tests 67/67, and the serial Node-test group passed 57/57.
+- Four moderate advisories remain in the `request` / `request-promise` chain under `node-telegram-bot-api@0.66.0`; the available remediation requires a major 2.x upgrade and was not forced.
 
 ## [v1.0.0d] - 2026-11-08
 

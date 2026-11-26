@@ -5,6 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
+// Test-only key; production backups require the operator's external key.
+process.env.BACKUP_ENCRYPTION_KEY = '42'.repeat(32);
+
 const {
   calcCrc32,
   formatDosDateTime,
@@ -101,7 +104,7 @@ async function runTests() {
 
       assert.ok(Buffer.isBuffer(archive.buffer), 'Archive buffer must be a Buffer');
       assert.ok(archive.filename.startsWith('gampangbot-backup-'), 'Filename must start with prefix');
-      assert.ok(archive.filename.endsWith('.zip'), 'Filename must end with .zip');
+      assert.ok(archive.filename.endsWith('.zip.enc'), 'Filename must identify an encrypted ZIP');
       assert.equal(archive.metadata.appName, 'GampangBot');
       assert.equal(archive.metadata.userCount, 2, 'Metadata must accurately reflect 2 users');
       assert.equal(archive.metadata.premiumCount, 1, 'Metadata must accurately reflect 1 premium user');
@@ -138,7 +141,7 @@ async function runTests() {
     assert.equal(sendDocumentCalls.length, 1);
     assert.equal(sendDocumentCalls[0].chatId, '123456789');
     assert.ok(Buffer.isBuffer(sendDocumentCalls[0].doc));
-    assert.equal(sendDocumentCalls[0].fileOptions.contentType, 'application/zip');
+    assert.equal(sendDocumentCalls[0].fileOptions.contentType, 'application/octet-stream');
     assert.ok(sendDocumentCalls[0].options.caption.includes('Backup Data GampangBot'));
 
     // Case 5c: Delivery markdown failure retry with plain text
@@ -258,7 +261,7 @@ async function runTests() {
     assert.equal(sentMessages.length, 2);
     assert.ok(sentMessages[0].text.includes('lagi nyiapin file backup data'));
     assert.ok(Buffer.isBuffer(sentMessages[1].doc));
-    assert.equal(sentMessages[1].fileOptions.contentType, 'application/zip');
+    assert.equal(sentMessages[1].fileOptions.contentType, 'application/octet-stream');
 
     process.env.ADMIN_ID = originalAdminId;
     console.log('  Passed Test 8.');
