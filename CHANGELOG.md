@@ -5,6 +5,16 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-28
+
+### Added
+- **Redeem Codes:** Admins create redeem codes in the web panel (reward in premium days, optional expiry, optional max uses). Users claim a code with `/redeem CODE`; each code can be claimed once per user and the premium days stack on top of any existing premium.
+- **Premium Catalog Command:** New `/catalog` command lists the premium packages with price, duration, and features per package, plus how to buy (send your Telegram ID from `/iduser` to the owner, pay as instructed, get upgraded).
+- **Priority Tier (90-day package):** A single premium grant of 90 days or more flags the account as Priority. Priority users see a "Premium Priority" status in `/ceklimit`, get early access to new features, and their AI requests receive one extra full retry pass across all configured providers when the whole provider chain is busy, before the bot replies that the server is busy.
+
+### Changed
+- **Premium pricing and upsell copy:** Limit-reached messages (quiz, explanation, image) now list three packages in both languages: 7 days Rp10,000, 30 days Rp29,000, and 90 days Rp59,000, with manual purchase via the owner (@satirvx).
+
 ## [1.1.0] - 2026-11-26
 
 ### Added

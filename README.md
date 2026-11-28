@@ -24,6 +24,9 @@ It features an embedded standalone web administration panel, a dynamic multi-pro
 - **Clean Math Rendering:** Automatically transforms LaTeX mathematical syntax into readable Unicode characters for native Telegram display.
 - **Multimodal Visual Inputs:** Accepts exam problem photos and document images directly.
 - **Daily Quotas and Premium Subscriptions:** Enforces daily limits on quizzes, explanations, and image uploads for free users (resetting at 00:00 Jakarta WIB), alongside an unlimited premium tier.
+- **Premium Packages and Catalog:** Three premium packages (7, 30, and 90 days) remove all daily limits. The `/catalog` command shows price, duration, and features per package; purchases are handled manually by the owner after the user sends their Telegram ID from `/iduser`.
+- **Redeem Codes:** The admin panel can issue redeem codes worth premium days (with optional expiry and max-use limits). Users claim them in chat with `/redeem CODE`, once per user per code, and the days stack.
+- **Priority Tier:** The 90-day package flags the account as Priority: a "Premium Priority" status in `/ceklimit`, early access to new features, and one extra retry pass across all AI providers when the provider chain is busy.
 
 ### 2. Embedded Admin Panel (Port 5050)
 - **Local Web Interface:** Runs on `http://localhost:5050` (or `process.env.PANEL_PORT`) with zero external frontend libraries or heavy frameworks.
