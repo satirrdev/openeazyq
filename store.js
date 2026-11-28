@@ -223,6 +223,7 @@ function getUser(userId) {
       imageCount: 0,
       lastQuizDate: todayWIB,
       premiumUntil: 0,
+      priorityUntil: 0,
       language: 'en',
     };
     saveUsers();
@@ -401,6 +402,9 @@ function addPremiumDays(userId, days) {
   } else {
     user.premiumUntil = now + durationMs;
   }
+  if (d >= 90) {
+    user.priorityUntil = user.premiumUntil;
+  }
   saveUsers();
   return user;
 }
@@ -408,8 +412,14 @@ function addPremiumDays(userId, days) {
 function revokePremium(userId) {
   const user = getUser(userId);
   user.premiumUntil = 0;
+  user.priorityUntil = 0;
   saveUsers();
   return user;
+}
+
+function isPriority(userId) {
+  const user = getUser(userId);
+  return typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now();
 }
 
 function upgradeUser(userId, days) {
@@ -652,6 +662,7 @@ function getUserQuota(userId) {
   const remainingImage = isPremium || imageLimit === Infinity ? Infinity : Math.max(0, imageLimit - user.imageCount);
   return {
     isPremium,
+    isPriority: typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now(),
     premiumUntil: user.premiumUntil,
     used: user.quizCount,
     total: quizLimit === Infinity ? Infinity : quizLimit,
@@ -708,6 +719,7 @@ module.exports = {
   deleteUser,
   getAllUsers,
   getUserQuota,
+  isPriority,
   getUserLanguage,
   setUserLanguage,
 };

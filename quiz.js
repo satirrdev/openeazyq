@@ -89,6 +89,7 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
           maxTokens: 800,
           timeoutMs,
           imageBase64,
+          priority: Boolean(opts.priority),
           temperature: 0.2,
           stop: ['}\n\n', '}\n```'],
         }

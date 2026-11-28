@@ -1137,6 +1137,7 @@ function registerAllSuites() {
       const quotaNew = store.getUserQuota(newUserId);
       assert.deepStrictEqual(quotaNew, {
         isPremium: false,
+        isPriority: false,
         premiumUntil: 0,
         used: 0,
         total: 5,
@@ -1152,6 +1153,7 @@ function registerAllSuites() {
       const quotaPart = store.getUserQuota(partialUserId);
       assert.deepStrictEqual(quotaPart, {
         isPremium: false,
+        isPriority: false,
         premiumUntil: 0,
         used: 2,
         total: 5,
@@ -1168,6 +1170,7 @@ function registerAllSuites() {
       const quotaExh = store.getUserQuota(exhaustedUserId);
       assert.deepStrictEqual(quotaExh, {
         isPremium: false,
+        isPriority: false,
         premiumUntil: 0,
         used: 5,
         total: 5,
@@ -1191,7 +1194,7 @@ function registerAllSuites() {
       assert.strictEqual(quotaPrem.image.remaining, Infinity);
     });
 
-    test('7.2 bot.setMyCommands is called on register(bot) with start, quiz, reset, language, ceklimit, and iduser', () => {
+    test('7.2 bot.setMyCommands is called on register(bot) with start, quiz, reset, language, ceklimit, iduser, redeem, and catalog', () => {
       const { commandsCalls } = createMockBot();
       assert.strictEqual(commandsCalls.length, 1);
       assert.deepStrictEqual(
@@ -1204,6 +1207,7 @@ function registerAllSuites() {
           { command: 'ceklimit', description: 'Cek sisa limit kuis harian' },
           { command: 'iduser', description: 'Lihat ID Telegram untuk upgrade' },
           { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
+          { command: 'catalog', description: 'Lihat katalog harga Premium' },
         ]
       );
     });

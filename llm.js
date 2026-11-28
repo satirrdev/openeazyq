@@ -429,26 +429,41 @@ async function ask(prompt, systemPrompt, opts = {}) {
   if (!Array.isArray(candidates) || candidates.length === 0) throw new Error(ERROR_MSG);
 
   let lastError = null;
-  for (let i = 0; i < candidates.length; i++) {
-    const provider = candidates[i];
-    try {
-      if (provider.type === 'anthropic') {
-        const response = await executeAnthropicCall(provider, prompt, systemPrompt, opts);
-        updateProviderHealth(providersModule, 'recordProviderSuccess', provider.id);
-        return response;
-      } else {
+  const tryAllProviders = async () => {
+    for (let i = 0; i < candidates.length; i++) {
+      const provider = candidates[i];
+      try {
+        if (provider.type === 'anthropic') {
+          const response = await executeAnthropicCall(provider, prompt, systemPrompt, opts);
+          updateProviderHealth(providersModule, 'recordProviderSuccess', provider.id);
+          return response;
+        }
         const targetClient = getOpenAIClient(provider.baseURL, provider.apiKey, opts.timeoutMs || TIMEOUT_MS);
         const response = await executeModelCall(provider.model, prompt, systemPrompt, { ...opts, client: targetClient });
         updateProviderHealth(providersModule, 'recordProviderSuccess', provider.id);
         return response;
+      } catch (err) {
+        lastError = err;
+        if (isTransientProviderError(err)) {
+          updateProviderHealth(providersModule, 'recordProviderFailure', provider.id, err);
+        }
+        console.warn(`[AI Engine] Provider "${provider.name || provider.model}" failed; trying the next configured provider.`);
       }
-    } catch (err) {
-      lastError = err;
-      if (isTransientProviderError(err)) {
-        updateProviderHealth(providersModule, 'recordProviderFailure', provider.id, err);
-      }
-      console.warn(`[AI Engine] Provider "${provider.name || provider.model}" failed; trying the next configured provider.`);
     }
+    return null;
+  };
+
+  let response = await tryAllProviders();
+  if (response !== null) return response;
+
+  // Priority members (90-day package) get one extra full pass when every
+  // provider is busy: wait briefly, then try the whole chain once more
+  // before giving up, while regular users get the busy reply right away.
+  if (opts.priority && isTransientProviderError(lastError)) {
+    console.warn('[AI Engine] Priority request: all providers busy, retrying the full chain once more.');
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    response = await tryAllProviders();
+    if (response !== null) return response;
   }
 
   console.error('[AI Engine] All active AI providers failed.');

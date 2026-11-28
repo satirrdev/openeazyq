@@ -10,6 +10,7 @@ const {
   upgradeUser,
   redeemCode,
   getUserQuota,
+  isPriority,
   getAllUsers,
   getUserLanguage,
   setUserLanguage,
@@ -279,6 +280,7 @@ function register(bot) {
     { command: 'ceklimit', description: 'Cek sisa limit kuis harian' },
     { command: 'iduser', description: 'Lihat ID Telegram untuk upgrade' },
     { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
+    { command: 'catalog', description: 'Lihat katalog harga Premium' },
   ];
   if (typeof bot.setMyCommands === 'function') {
     bot.setMyCommands(BOT_COMMANDS).catch((err) => {
@@ -493,7 +495,7 @@ function register(bot) {
         bot,
         msg.chat.id,
         `${t(lang, 'ceklimit_title')}\n\n` +
-        `${t(lang, 'ceklimit_status_premium')}\n` +
+        `${t(lang, quota.isPriority ? 'ceklimit_status_priority' : 'ceklimit_status_premium')}\n` +
         `${t(lang, 'ceklimit_expires', { date: expiryDate })} WIB\n\n` +
         `${lang === 'id' ? 'Gaskeun latihan sepuasnya tanpa batas harian! 🚀' : 'Enjoy unlimited practice without daily limits! 🚀'}`
       );
@@ -568,6 +570,12 @@ function register(bot) {
       t(lang, 'redeem_success', { days: result.rewardDays, date: expiryDate }),
       { parse_mode: 'Markdown' }
     );
+  });
+
+  bot.onText(/\/catalog/, (msg) => {
+    const userId = msg.from ? msg.from.id : msg.chat.id;
+    const lang = getUserLanguage(userId);
+    bot.sendMessage(msg.chat.id, t(lang, 'catalog_msg'), { parse_mode: 'Markdown' });
   });
 
   bot.onText(/\/upgrade(?:\s+(.+))?/, async (msg, match) => {
@@ -991,6 +999,7 @@ function register(bot) {
       const reply = await ask(prompt, getHintPrompt(lang), {
         maxTokens: 400,
         timeoutMs: 30000,
+        priority: isPriority(uid),
         temperature: 0.2,
       });
       await sendSmart(bot, chatId, cleanMarkdown(reply));
@@ -1030,6 +1039,7 @@ function register(bot) {
       maxTokens: 2500,
       timeoutMs: 75000,
       history: s.history,
+      priority: isPriority(uid),
         temperature: 0.2,
       });
 
@@ -1066,7 +1076,7 @@ function register(bot) {
     const typing = setInterval(() => bot.sendChatAction(chatId, 'typing').catch(() => {}), 4000);
 
     try {
-      const quiz = await generateQuiz(s.material, s.imageBase64, { lang });
+      const quiz = await generateQuiz(s.material, s.imageBase64, { lang, priority: isPriority(uid) });
       if (!commitQuotaReservation(reservation)) {
         throw new Error('Quiz quota reservation could not be committed');
       }
@@ -1142,7 +1152,7 @@ function register(bot) {
       const explanation = await ask(
         prompt,
         getExplainPrompt(lang),
-        { maxTokens, timeoutMs, imageBase64, temperature: 0.2 }
+        { maxTokens, timeoutMs, imageBase64, temperature: 0.2, priority: isPriority(uid) }
       );
 
       if (cacheKey) {

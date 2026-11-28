@@ -15,7 +15,8 @@ const STRINGS = {
       '/reset - Clear conversation memory & previous material\n' +
       '/language - Change bot language\n' +
       '/ceklimit - Check your daily quota status\n' +
-      '/iduser - View your Telegram ID for premium upgrade',
+      '/iduser - View your Telegram ID for premium upgrade\n' +
+      '/catalog - View the Premium price catalog',
     received_material: 'Got your material! 📥\nWhat would you like me to do?',
     received_image: 'Got your image! 📸\nWhat would you like me to do?',
     processing: 'Hold on, processing... ⏳',
@@ -47,6 +48,22 @@ const STRINGS = {
       '⚠️ You have already redeemed this code before. Each code can only be claimed once per account!',
     redeem_exhausted:
       '😔 Sorry, this redeem code has reached its maximum usage limit and is fully claimed.',
+    catalog_msg:
+      '🛒 *Katalog Premium GampangBot*\n\n' +
+      '*Paket 7 Hari: Rp10.000*\n' +
+      'Durasi: 7 hari\n' +
+      'Fitur: Quiz, Penjelasan, dan upload Gambar tanpa batas\n' +
+      'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
+      '*Paket 30 Hari: Rp29.000*\n' +
+      'Durasi: 30 hari\n' +
+      'Fitur: semua fitur paket 7 hari, hemat Rp11.000 dibanding beli mingguan 4 kali\n' +
+      'Cocok buat: musim ujian sebulan penuh\n\n' +
+      '*Paket 90 Hari: Rp59.000*\n' +
+      'Durasi: 90 hari\n' +
+      'Fitur: semua fitur di atas, plus antrean prioritas saat server sibuk, coba fitur baru duluan, dan label Prioritas di akunmu\n' +
+      'Cocok buat: satu semester penuh, persiapan ujian besar\n\n' +
+      '📌 *Cara beli:* ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
+      '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
     language_btn_en: '🇬🇧 English',
@@ -69,6 +86,7 @@ const STRINGS = {
     ceklimit_reset: 'Resets daily at 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
     ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Quiz, Explanations, & Images)',
+    ceklimit_status_priority: 'Status: ⭐ Premium Priority (priority queue & early access to new features)',
     ceklimit_expires: 'Active until: {date}',
     ceklimit_exhausted_suffix: ' (Exhausted)',
     empty_quiz_prompt:
@@ -85,7 +103,8 @@ const STRINGS = {
       '/reset - Hapus ingatan materi & percakapan sebelumnya\n' +
       '/language - Ganti bahasa bot\n' +
       '/ceklimit - Cek sisa kuota harian kamu\n' +
-      '/iduser - Lihat ID Telegram untuk upgrade premium',
+      '/iduser - Lihat ID Telegram untuk upgrade premium\n' +
+      '/catalog - Lihat katalog harga Premium',
     received_material: 'Oke, dapet materinya! 📥\nMau gw apain nih?',
     received_image: 'Oke, dapet gambarnya! 📸\nMau gw apain nih?',
     processing: 'Sabar ya, lagi diproses nih... ⏳',
@@ -117,6 +136,22 @@ const STRINGS = {
       '⚠️ Kode ini udah pernah kamu tukar sebelumnya. Satu kode cuma bisa diklaim sekali per akun!',
     redeem_exhausted:
       '😔 Yah, kuota pemakaian kode redeem ini udah habis diklaim pengguna lain.',
+    catalog_msg:
+      '🛒 *Katalog Premium GampangBot*\n\n' +
+      '*Paket 7 Hari: Rp10.000*\n' +
+      'Durasi: 7 hari\n' +
+      'Fitur: Quiz, Penjelasan, dan upload Gambar tanpa batas\n' +
+      'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
+      '*Paket 30 Hari: Rp29.000*\n' +
+      'Durasi: 30 hari\n' +
+      'Fitur: semua fitur paket 7 hari, hemat Rp11.000 dibanding beli mingguan 4 kali\n' +
+      'Cocok buat: musim ujian sebulan penuh\n\n' +
+      '*Paket 90 Hari: Rp59.000*\n' +
+      'Durasi: 90 hari\n' +
+      'Fitur: semua fitur di atas, plus antrean prioritas saat server sibuk, coba fitur baru duluan, dan label Prioritas di akunmu\n' +
+      'Cocok buat: satu semester penuh, persiapan ujian besar\n\n' +
+      '📌 *Cara beli:* ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
+      '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
     language_btn_en: '🇬🇧 English',
@@ -139,6 +174,7 @@ const STRINGS = {
     ceklimit_reset: 'Reset setiap 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
     ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Kuis, Penjelasan, & Gambar)',
+    ceklimit_status_priority: 'Status: ⭐ Premium Prioritas (antrean prioritas & coba fitur baru duluan)',
     ceklimit_expires: 'Aktif sampai: {date}',
     ceklimit_exhausted_suffix: ' (Habis)',
     empty_quiz_prompt:
