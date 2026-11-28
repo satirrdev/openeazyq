@@ -810,6 +810,35 @@ function getDashboardHtml() {
           </table>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Redeem Codes</div>
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
+              Create promo codes that users can claim in Telegram with /redeem to receive Premium days.
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="openRedeemCodeModal()">+ Add Redeem Code</button>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Reward</th>
+                <th>Code Expiry</th>
+                <th>Usage</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="redeemCodesTableBody">
+              <tr><td colspan="5" style="text-align: center; color: var(--text-dim);">Loading redeem codes...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 4: MESSAGING -->
@@ -1019,6 +1048,38 @@ function getDashboardHtml() {
     </div>
   </div>
 
+  <!-- MODAL: ADD REDEEM CODE -->
+  <div class="modal-backdrop" id="redeemCodeModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Add Redeem Code</div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('redeemCodeModal')">✕</button>
+      </div>
+      <form id="redeemCodeForm" onsubmit="handleSaveRedeemCode(event)">
+        <div class="field-group">
+          <label for="redeemCodeValue">Code (letters A-Z, digits 0-9, dash and underscore)</label>
+          <input type="text" id="redeemCodeValue" required maxlength="32" placeholder="e.g. PROMO7" style="text-transform: uppercase;">
+        </div>
+        <div class="field-group">
+          <label for="redeemRewardDays">Premium Reward (Days)</label>
+          <input type="number" id="redeemRewardDays" min="1" max="3650" value="7" required>
+        </div>
+        <div class="field-group">
+          <label for="redeemExpiresAt">Code Expiry (optional — leave empty so the code never expires)</label>
+          <input type="datetime-local" id="redeemExpiresAt">
+        </div>
+        <div class="field-group">
+          <label for="redeemMaxUses">Max Uses (optional — empty or 0 means unlimited)</label>
+          <input type="number" id="redeemMaxUses" min="0" max="1000000" placeholder="Unlimited">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('redeemCodeModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Code</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     let globalUsers = [];
     let globalProviders = [];
@@ -1045,7 +1106,7 @@ function getDashboardHtml() {
         section.classList.toggle('active', section.id === 'tab-' + tabId);
       });
       if (tabId === 'providers') loadProvidersData();
-      if (tabId === 'users') loadUsersData();
+      if (tabId === 'users') { loadUsersData(); loadRedeemCodesData(); }
       if (tabId === 'settings') loadSettingsData();
       if (tabId === 'overview') loadOverviewData();
     }
@@ -1536,6 +1597,93 @@ function getDashboardHtml() {
       }
     }
 
+    let globalRedeemCodes = [];
+
+    async function loadRedeemCodesData() {
+      const tbody = document.getElementById('redeemCodesTableBody');
+      try {
+        const res = await fetch('/api/redeem-codes');
+        const data = await res.json();
+        globalRedeemCodes = Array.isArray(data) ? data : [];
+        renderRedeemCodesTable();
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #f87171;">Failed to load redeem codes.</td></tr>';
+      }
+    }
+
+    function renderRedeemCodesTable() {
+      const tbody = document.getElementById('redeemCodesTableBody');
+      if (!globalRedeemCodes || globalRedeemCodes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-dim);">No redeem codes yet. Create one with the Add Redeem Code button.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = globalRedeemCodes.map(c => {
+        const expiryStr = c.expiresAt ? new Date(c.expiresAt).toLocaleString('id-ID') : 'Never';
+        const usageStr = c.usedCount + ' / ' + (c.maxUses ? c.maxUses : '∞');
+        return '<tr>' +
+          '<td><code>' + escapeHtml(c.code) + '</code></td>' +
+          '<td>⭐ Premium ' + c.rewardDays + ' days</td>' +
+          '<td><small>' + expiryStr + '</small></td>' +
+          '<td>' + usageStr + '</td>' +
+          '<td><div class="flex-row">' +
+            '<button class="btn btn-danger btn-sm" data-code="' + escapeHtml(c.code) + '" onclick="deleteRedeemCodeItem(this.dataset.code)">Delete</button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function openRedeemCodeModal() {
+      document.getElementById('redeemCodeValue').value = '';
+      document.getElementById('redeemRewardDays').value = 7;
+      document.getElementById('redeemExpiresAt').value = '';
+      document.getElementById('redeemMaxUses').value = '';
+      openModal('redeemCodeModal');
+    }
+
+    async function handleSaveRedeemCode(e) {
+      e.preventDefault();
+      const code = document.getElementById('redeemCodeValue').value.trim();
+      const rewardDays = parseInt(document.getElementById('redeemRewardDays').value, 10);
+      const expiresRaw = document.getElementById('redeemExpiresAt').value;
+      const expiresAt = expiresRaw ? new Date(expiresRaw).getTime() : 0;
+      const maxUsesRaw = document.getElementById('redeemMaxUses').value;
+      const maxUses = maxUsesRaw === '' ? 0 : parseInt(maxUsesRaw, 10);
+      try {
+        const res = await fetch('/api/redeem-codes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, rewardDays, expiresAt, maxUses })
+        });
+        if (res.ok) {
+          closeModal('redeemCodeModal');
+          showToast('Redeem code ' + code.toUpperCase() + ' created', 'success');
+          loadRedeemCodesData();
+        } else {
+          const data = await res.json().catch(() => ({}));
+          showToast(data.error || 'Failed to create redeem code', 'error');
+        }
+      } catch (err) {
+        showToast('Network error while creating redeem code', 'error');
+      }
+    }
+
+    async function deleteRedeemCodeItem(code) {
+      if (!confirm('Delete redeem code ' + code + '? Users will no longer be able to redeem it.')) return;
+      try {
+        const res = await fetch('/api/redeem-codes/' + encodeURIComponent(code), { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Redeem code ' + code + ' deleted', 'info');
+          loadRedeemCodesData();
+        } else {
+          const data = await res.json().catch(() => ({}));
+          showToast(data.error || 'Failed to delete redeem code', 'error');
+        }
+      } catch (err) {
+        showToast('Network error while deleting redeem code', 'error');
+      }
+    }
+
     function openCustomLimitModal(userId) {
       const u = globalUsers.find(item => String(item.userId) === String(userId)) || {};
       document.getElementById('customLimitUserId').value = userId;
@@ -1932,6 +2080,37 @@ async function handleApi(req, res, pathname) {
       if (!deleted) return sendJson(res, 404, { error: 'User not found' });
       return sendJson(res, 200, { success: true });
     }
+  }
+
+  // ---------------- REDEEM CODES API ----------------
+  if (pathname === '/api/redeem-codes' && req.method === 'GET') {
+    const codesList = store.listRedeemCodes();
+    return sendJson(res, 200, codesList);
+  }
+
+  if (pathname === '/api/redeem-codes' && req.method === 'POST') {
+    try {
+      const body = await parseJsonBody(req);
+      let expiresAt = body.expiresAt;
+      if (typeof expiresAt === 'string' && expiresAt.trim() !== '' && isNaN(Number(expiresAt))) {
+        expiresAt = Date.parse(expiresAt);
+      }
+      const created = store.createRedeemCode(body.code, {
+        rewardDays: body.rewardDays,
+        expiresAt,
+        maxUses: body.maxUses,
+      });
+      return sendJson(res, 201, created);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  const redeemCodeMatch = pathname.match(/^\/api\/redeem-codes\/([^/]+)$/);
+  if (redeemCodeMatch && req.method === 'DELETE') {
+    const deleted = store.deleteRedeemCode(decodeURIComponent(redeemCodeMatch[1]));
+    if (!deleted) return sendJson(res, 404, { error: 'Redeem code not found' });
+    return sendJson(res, 200, { success: true });
   }
 
   // ---------------- GLOBAL LIMITS SETTINGS API ----------------

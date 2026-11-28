@@ -1203,6 +1203,7 @@ function registerAllSuites() {
           { command: 'language', description: 'Change bot language / Ubah bahasa bot' },
           { command: 'ceklimit', description: 'Cek sisa limit kuis harian' },
           { command: 'iduser', description: 'Lihat ID Telegram untuk upgrade' },
+          { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
         ]
       );
     });

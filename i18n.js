@@ -27,14 +27,26 @@ const STRINGS = {
     image_download_failed: 'Oops, failed to download the image. Could you please send it again? 🙏',
     reset_done: 'Memory cleared! 🧹\nSend new study material anytime.',
     quota_quiz_exhausted:
-      "Your Quiz limit is reached! Want to upgrade your limit for tomorrow's exam preparation? Only 10,000 for 7 Days, contact owner @satirvx",
+      "Your Quiz limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
     quota_explain_exhausted:
-      "Your Explanation limit is reached! Want to upgrade your limit for tomorrow's exam preparation? Only 10,000 for 7 Days, contact owner @satirvx",
+      "Your Explanation limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
     quota_image_exhausted:
-      "Your Image upload limit is reached! Want to upgrade your limit for tomorrow's exam preparation? Only 10,000 for 7 Days, contact owner @satirvx",
+      "Your Image upload limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
     ai_busy: 'AI server is currently busy. Please try resending your material shortly.',
     iduser_msg:
       'Your Telegram ID is:\n`{userId}`\n\nSend this ID to owner @satirvx to upgrade your account to Premium ⭐',
+    redeem_usage:
+      '🎁 To redeem a code, type: `/redeem YOURCODE`\nExample: `/redeem PROMO7`',
+    redeem_success:
+      '🎉 Redeem successful! You got *{days} days* of Premium ⭐\nYour Premium is active until: {date} WIB\nEnjoy unlimited quizzes, explanations, & images! 🚀',
+    redeem_not_found:
+      '❌ Hmm, that redeem code was not found. Double-check the code spelling and try again!',
+    redeem_expired:
+      '⏰ This redeem code has expired. Stay tuned for the next promo!',
+    redeem_already_used:
+      '⚠️ You have already redeemed this code before. Each code can only be claimed once per account!',
+    redeem_exhausted:
+      '😔 Sorry, this redeem code has reached its maximum usage limit and is fully claimed.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
     language_btn_en: '🇬🇧 English',
@@ -85,14 +97,26 @@ const STRINGS = {
     image_download_failed: 'Waduh, gagal download gambarnya. Boleh coba kirim ulang? 🙏',
     reset_done: 'Sip, ingatan materi & percakapan sebelumnya udah di-reset! 🧹\nKirim materi baru yuk.',
     quota_quiz_exhausted:
-      'Limit Quiz kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Cuma 10.000 buat 7 Hari, Chat owner @satirvx',
+      'Limit Quiz kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
     quota_explain_exhausted:
-      'Limit Penjelasan kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Cuma 10.000 buat 7 Hari, Chat owner @satirvx',
+      'Limit Penjelasan kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
     quota_image_exhausted:
-      'Limit upload Gambar kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Cuma 10.000 buat 7 Hari, Chat owner @satirvx',
+      'Limit upload Gambar kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
     ai_busy: 'Server AI lagi sibuk nih, coba kirim ulang materi lu bentar lagi ya.',
     iduser_msg:
       'ID Telegram kamu adalah:\n`{userId}`\n\nKirimkan ID ini ke owner @satirvx untuk proses upgrade akun ke Premium ⭐',
+    redeem_usage:
+      '🎁 Buat tukar kode redeem, ketik: `/redeem KODEKAMU`\nContoh: `/redeem PROMO7`',
+    redeem_success:
+      '🎉 Redeem berhasil! Kamu dapet Premium *{days} hari* ⭐\nPremium kamu aktif sampai: {date} WIB\nGas latihan sepuasnya tanpa batas harian! 🚀',
+    redeem_not_found:
+      '❌ Hmm, kode redeem-nya nggak ketemu. Cek lagi ejaan kodenya ya!',
+    redeem_expired:
+      '⏰ Kode redeem ini udah kedaluwarsa. Tunggu promo berikutnya ya!',
+    redeem_already_used:
+      '⚠️ Kode ini udah pernah kamu tukar sebelumnya. Satu kode cuma bisa diklaim sekali per akun!',
+    redeem_exhausted:
+      '😔 Yah, kuota pemakaian kode redeem ini udah habis diklaim pengguna lain.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
     language_btn_en: '🇬🇧 English',

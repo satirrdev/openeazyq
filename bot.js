@@ -8,6 +8,7 @@ const {
   commitQuotaReservation,
   releaseQuotaReservation,
   upgradeUser,
+  redeemCode,
   getUserQuota,
   getAllUsers,
   getUserLanguage,
@@ -277,6 +278,7 @@ function register(bot) {
     { command: 'language', description: 'Change bot language / Ubah bahasa bot' },
     { command: 'ceklimit', description: 'Cek sisa limit kuis harian' },
     { command: 'iduser', description: 'Lihat ID Telegram untuk upgrade' },
+    { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
   ];
   if (typeof bot.setMyCommands === 'function') {
     bot.setMyCommands(BOT_COMMANDS).catch((err) => {
@@ -532,6 +534,38 @@ function register(bot) {
     bot.sendMessage(
       msg.chat.id,
       t(lang, 'iduser_msg', { userId: msg.from.id }),
+      { parse_mode: 'Markdown' }
+    );
+  });
+
+  bot.onText(/\/redeem(?:\s+(.+))?/, (msg, match) => {
+    const userId = msg.from ? msg.from.id : msg.chat.id;
+    const lang = getUserLanguage(userId);
+    const code = match && match[1] ? match[1].trim() : '';
+
+    if (!code) {
+      bot.sendMessage(msg.chat.id, t(lang, 'redeem_usage'), { parse_mode: 'Markdown' });
+      return;
+    }
+
+    const result = redeemCode(userId, code);
+    if (!result.ok) {
+      const keyByReason = {
+        not_found: 'redeem_not_found',
+        expired: 'redeem_expired',
+        already_used: 'redeem_already_used',
+        exhausted: 'redeem_exhausted',
+      };
+      bot.sendMessage(msg.chat.id, t(lang, keyByReason[result.reason] || 'redeem_not_found'));
+      return;
+    }
+
+    const expiryDate = new Date(result.premiumUntil).toLocaleString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+    });
+    bot.sendMessage(
+      msg.chat.id,
+      t(lang, 'redeem_success', { days: result.rewardDays, date: expiryDate }),
       { parse_mode: 'Markdown' }
     );
   });

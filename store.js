@@ -416,6 +416,166 @@ function upgradeUser(userId, days) {
   return addPremiumDays(userId, days);
 }
 
+// ---------------- REDEEM CODES ----------------
+const REDEEM_CODES_FILE = path.join(DATA_DIR, 'redeem_codes.json');
+const REDEEM_CODE_PATTERN = /^[A-Z0-9_-]+$/;
+const REDEEM_CODE_MAX_LENGTH = 32;
+
+let lastRedeemCodesFileMtime = 0;
+
+function normalizeRedeemCode(code) {
+  return String(code === null || code === undefined ? '' : code).trim().toUpperCase();
+}
+
+function syncRedeemCodesFromDisk() {
+  ensureDataDir();
+  if (!pathExists(REDEEM_CODES_FILE)) return;
+  const stat = fs.statSync(REDEEM_CODES_FILE);
+  if (stat.mtimeMs > lastRedeemCodesFileMtime) {
+    const data = readJsonFile(REDEEM_CODES_FILE);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Corrupt redeem_codes.json; refusing to reset redeem code state');
+    }
+    for (const k of Object.keys(redeemCodes)) {
+      if (!Object.prototype.hasOwnProperty.call(data, k)) delete redeemCodes[k];
+    }
+    for (const [k, v] of Object.entries(data)) {
+      redeemCodes[k] = v;
+    }
+    lastRedeemCodesFileMtime = stat.mtimeMs;
+  }
+}
+
+function loadRedeemCodes() {
+  ensureDataDir();
+  if (pathExists(REDEEM_CODES_FILE)) {
+    const data = readJsonFile(REDEEM_CODES_FILE);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Corrupt redeem_codes.json; refusing to reset redeem code state');
+    }
+    lastRedeemCodesFileMtime = fs.statSync(REDEEM_CODES_FILE).mtimeMs;
+    return data;
+  }
+  return {};
+}
+
+const redeemCodes = loadRedeemCodes();
+
+function saveRedeemCodes() {
+  ensureDataDir();
+  atomicWriteFile(REDEEM_CODES_FILE, JSON.stringify(redeemCodes, null, 2));
+  try {
+    lastRedeemCodesFileMtime = fs.statSync(REDEEM_CODES_FILE).mtimeMs;
+  } catch (_) {}
+}
+
+function createRedeemCode(code, options = {}) {
+  syncRedeemCodesFromDisk();
+  const normalized = normalizeRedeemCode(code);
+  if (!normalized) {
+    throw new Error('Kode redeem tidak boleh kosong');
+  }
+  if (normalized.length > REDEEM_CODE_MAX_LENGTH) {
+    throw new Error(`Kode redeem maksimal ${REDEEM_CODE_MAX_LENGTH} karakter`);
+  }
+  if (!REDEEM_CODE_PATTERN.test(normalized)) {
+    throw new Error('Kode redeem hanya boleh berisi huruf A-Z, angka 0-9, tanda hubung (-) dan garis bawah (_)');
+  }
+
+  const rewardDays = Number(options.rewardDays);
+  if (!Number.isFinite(rewardDays) || rewardDays <= 0) {
+    throw new Error('Hadiah premium (rewardDays) harus berupa angka lebih dari 0 hari');
+  }
+
+  const expiresAtRaw = options.expiresAt === undefined || options.expiresAt === null || options.expiresAt === ''
+    ? 0
+    : Number(options.expiresAt);
+  if (!Number.isFinite(expiresAtRaw) || expiresAtRaw < 0) {
+    throw new Error('Waktu kedaluwarsa kode (expiresAt) tidak valid');
+  }
+
+  const maxUsesRaw = options.maxUses === undefined || options.maxUses === null || options.maxUses === ''
+    ? 0
+    : Number(options.maxUses);
+  if (!Number.isFinite(maxUsesRaw) || maxUsesRaw < 0) {
+    throw new Error('Batas pemakaian (maxUses) tidak valid');
+  }
+
+  if (Object.prototype.hasOwnProperty.call(redeemCodes, normalized)) {
+    throw new Error(`Kode redeem ${normalized} sudah ada`);
+  }
+
+  const entry = {
+    rewardDays: Math.floor(rewardDays),
+    expiresAt: Math.floor(expiresAtRaw),
+    maxUses: Math.floor(maxUsesRaw),
+    usedBy: {},
+    createdAt: Date.now(),
+  };
+  redeemCodes[normalized] = entry;
+  saveRedeemCodes();
+  return { code: normalized, ...entry, usedCount: 0 };
+}
+
+function listRedeemCodes() {
+  syncRedeemCodesFromDisk();
+  return Object.entries(redeemCodes).map(([code, entry]) => {
+    const usedBy = entry && entry.usedBy && typeof entry.usedBy === 'object' ? entry.usedBy : {};
+    return {
+      code,
+      rewardDays: entry.rewardDays,
+      expiresAt: entry.expiresAt || 0,
+      maxUses: entry.maxUses || 0,
+      usedBy,
+      usedCount: Object.keys(usedBy).length,
+      createdAt: entry.createdAt || 0,
+    };
+  });
+}
+
+function deleteRedeemCode(code) {
+  syncRedeemCodesFromDisk();
+  const normalized = normalizeRedeemCode(code);
+  if (normalized && Object.prototype.hasOwnProperty.call(redeemCodes, normalized)) {
+    delete redeemCodes[normalized];
+    saveRedeemCodes();
+    return true;
+  }
+  return false;
+}
+
+function redeemCode(userId, code) {
+  syncRedeemCodesFromDisk();
+  const normalized = normalizeRedeemCode(code);
+  const entry = normalized ? redeemCodes[normalized] : undefined;
+  if (!entry) {
+    return { ok: false, reason: 'not_found' };
+  }
+
+  const now = Date.now();
+  if (entry.expiresAt && entry.expiresAt > 0 && now >= entry.expiresAt) {
+    return { ok: false, reason: 'expired' };
+  }
+
+  if (!entry.usedBy || typeof entry.usedBy !== 'object' || Array.isArray(entry.usedBy)) {
+    entry.usedBy = {};
+  }
+
+  const id = String(userId);
+  if (Object.prototype.hasOwnProperty.call(entry.usedBy, id)) {
+    return { ok: false, reason: 'already_used' };
+  }
+
+  if (entry.maxUses && entry.maxUses > 0 && Object.keys(entry.usedBy).length >= entry.maxUses) {
+    return { ok: false, reason: 'exhausted' };
+  }
+
+  const user = addPremiumDays(id, entry.rewardDays);
+  entry.usedBy[id] = now;
+  saveRedeemCodes();
+  return { ok: true, rewardDays: entry.rewardDays, premiumUntil: user.premiumUntil };
+}
+
 function resetUserQuota(userId, type = 'all') {
   const user = getUser(userId);
   const targetType = String(type || 'all').toLowerCase();
@@ -540,6 +700,10 @@ module.exports = {
   upgradeUser,
   addPremiumDays,
   revokePremium,
+  createRedeemCode,
+  listRedeemCodes,
+  deleteRedeemCode,
+  redeemCode,
   resetUserQuota,
   deleteUser,
   getAllUsers,
