@@ -15,7 +15,7 @@ const EXPLAIN_SYSTEM_PROMPT = EXPLAIN_SYSTEM_PROMPT_ID;
 const HINT_SYSTEM_PROMPT = HINT_SYSTEM_PROMPT_ID;
 
 // Truncate overly long material to stay within safe token limits
-const MAX_MATERIAL_CHARS = 1500;
+const MAX_MATERIAL_CHARS = 4000;
 function truncateMaterial(text) {
   if (text.length <= MAX_MATERIAL_CHARS) return text;
   return text.slice(0, MAX_MATERIAL_CHARS) + '\n\n(...materi dipotong karena kepanjangan)';

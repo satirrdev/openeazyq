@@ -579,7 +579,7 @@ function registerAllSuites() {
     });
 
     // 3.4 bot.js: handleExplain with light material routes to DeepSeek, 2500 tokens, 75s timeout
-    test('3.4 bot.js: handleExplain with light material routes to DeepSeek (primary) with 2500 tokens & 75s timeout', async () => {
+    test('3.4 bot.js: handleExplain with light material routes to DeepSeek (primary) with 3000 tokens & 75s timeout', async () => {
       const { handlers } = createMockBot();
       const chatId = 2001;
 
@@ -615,7 +615,7 @@ function registerAllSuites() {
 
       assert.ok(capturedBody, 'LLM call should have been triggered');
       assert.strictEqual(capturedBody.model, MODEL_DEEPSEEK, 'Light explanation must use DeepSeek as primary');
-      assert.strictEqual(capturedBody.max_tokens, 2500, 'Light explanation max_tokens must be 2500');
+      assert.strictEqual(capturedBody.max_tokens, 3000, 'Light explanation max_tokens must be 3000');
       assert.strictEqual(capturedOpts.timeout, 75000, 'Light explanation timeout must be 75,000ms');
     });
 
@@ -1321,7 +1321,7 @@ function registerAllSuites() {
       );
     });
 
-    test('6.4 Overly long material (>1500 chars) is truncated before sending to model', async () => {
+    test('6.4 Overly long material (>4000 chars) is truncated before sending to model', async () => {
       let capturedPrompt = null;
       mockHandler = async (body) => {
         capturedPrompt = body.messages.find((m) => m.role === 'user').content;
@@ -1341,8 +1341,8 @@ function registerAllSuites() {
         };
       };
 
-      const massiveMaterial = 'Data historis penting peradaban kuno: '.repeat(50); // ~1900 chars
-      assert.ok(massiveMaterial.length > 1500);
+      const massiveMaterial = 'Data historis penting peradaban kuno: '.repeat(120); // ~4560 chars
+      assert.ok(massiveMaterial.length > 4000);
 
       await generateQuiz(massiveMaterial);
       assert.ok(capturedPrompt.includes('(...materi dipotong karena kepanjangan)'));
@@ -1881,7 +1881,7 @@ function registerAllSuites() {
 
       assert.ok(capturedBody, 'LLM call must be triggered for follow-up');
       assert.strictEqual(capturedBody.model, MODEL_DEEPSEEK, 'Follow-up must route to DeepSeek (primary)');
-      assert.strictEqual(capturedBody.max_tokens, 2500, 'Follow-up max_tokens must be 2500');
+      assert.strictEqual(capturedBody.max_tokens, 3000, 'Follow-up max_tokens must be 3000');
       assert.strictEqual(capturedOpts.timeout, 75000, 'Follow-up timeout must be 75,000ms');
 
       // Verify payload contains previous history plus current question

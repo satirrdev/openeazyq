@@ -1110,6 +1110,11 @@ function register(bot) {
         // Mark quiz as answered (block double clicks)
         setState(chatId, { state: 'QUIZ_DONE', quizUserId: null, hintCount: 0 });
 
+        // Record the Q&A so follow-up questions ("why is the answer C?")
+        // reach the AI with this quiz in its conversation history.
+        appendHistory(chatId, 'user', `[Quiz] ${quiz.question} My answer: ${answer}. ${quiz.options[answer] || ''}`);
+        appendHistory(chatId, 'assistant', `Correct answer: ${quiz.correct_answer}. ${quiz.options[quiz.correct_answer] || ''}. ${quiz.explanation || ''}`);
+
         const emoji = isCorrect ? '✅' : '❌';
         const verdict = isCorrect ? t(lang, 'quiz_correct') : t(lang, 'quiz_incorrect');
         const header = `${emoji} *${verdict}*`;
@@ -1365,7 +1370,7 @@ function register(bot) {
     try {
       const cleanQuestion = (question || '').slice(0, 1500);
     const reply = await ask(cleanQuestion, getExplainPrompt(lang), {
-      maxTokens: 2500,
+      maxTokens: 3000,
       timeoutMs: 75000,
       history: s.history,
       priority: isPriority(uid),
@@ -1405,7 +1410,11 @@ function register(bot) {
     const typing = setInterval(() => bot.sendChatAction(chatId, 'typing').catch(() => {}), 4000);
 
     try {
-      const quiz = await generateQuiz(s.material, s.imageBase64, { lang, priority: isPriority(uid) });
+      // For uploaded files, s.material holds only the distilled outline;
+      // the full extracted text in s.fileText grounds the quiz in what the
+      // document actually says instead of a lossy summary.
+      const quizMaterial = s.fileText && s.fileText.trim() ? s.fileText : s.material;
+      const quiz = await generateQuiz(quizMaterial, s.imageBase64, { lang, priority: isPriority(uid) });
       if (!commitQuotaReservation(reservation)) {
         throw new Error('Quiz quota reservation could not be committed');
       }
@@ -1470,18 +1479,18 @@ function register(bot) {
 
       const complexity = classifyComplexity(trimmed);
       const isHeavy = Boolean(imageBase64) || complexity === 'heavy';
-      const maxTokens = isHeavy ? 3200 : 2500;
+      const maxTokens = isHeavy ? 3200 : 3000;
       const timeoutMs = isHeavy ? 90000 : 75000;
       const isEn = lang === 'en';
 
       const prompt = imageBase64 && (!trimmed || !trimmed.trim())
-        ? (isEn ? 'Explain the material in the following image step-by-step and concisely.' : 'Jelaskan materi yang ada pada gambar berikut secara bertahap dan mudah dipahami.')
+        ? (isEn ? 'Explain the material in the following image in detail, step by step, so it is easy to understand.' : 'Jelaskan materi yang ada pada gambar berikut secara bertahap dan mudah dipahami.')
         : (isEn ? `Study material from user:\n\n${trimmed}` : `Materi dari user:\n\n${trimmed}`);
 
       const explanation = await ask(
         prompt,
         getExplainPrompt(lang),
-        { maxTokens, timeoutMs, imageBase64, temperature: 0.2, priority: isPriority(uid) }
+        { maxTokens, timeoutMs, imageBase64, temperature: 0.2, priority: isPriority(uid), history: getState(chatId).history }
       );
 
       if (cacheKey) {

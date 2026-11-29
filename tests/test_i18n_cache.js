@@ -137,8 +137,21 @@ async function runTests() {
     // Prompt checks
     assert.ok(getQuizPrompt('en').includes('English'), 'EN quiz prompt must specify English');
     assert.ok(getQuizPrompt('id').includes('Indonesian'), 'ID quiz prompt must specify Indonesian');
-    assert.ok(getExplainPrompt('en').includes('🎯 Core Concept'), 'EN explain prompt must use English headings');
-    assert.ok(getExplainPrompt('id').includes('🎯 Konsep Inti'), 'ID explain prompt must use Indonesian headings');
+    // Explain prompts were deliberately loosened on 2026-11-29 (user
+    // report: answers too short and rigid, length requests ignored). The
+    // old contract (max 300 words, fixed 3-bullet structure with emoji
+    // headings) is gone; the new contract is: length follows the user's
+    // request, structure is free, and conversation history is used.
+    assert.ok(!getExplainPrompt('en').includes('300 words'), 'EN explain prompt must not cap length at 300 words');
+    assert.ok(!getExplainPrompt('id').includes('300 words'), 'ID explain prompt must not cap length at 300 words');
+    assert.ok(getExplainPrompt('en').includes('Length follows the material and the user'), 'EN explain prompt must follow the requested length');
+    assert.ok(getExplainPrompt('id').includes('Panjang jawaban mengikuti materi dan permintaan user'), 'ID explain prompt must follow the requested length');
+    assert.ok(getExplainPrompt('en').includes('Conversation history is provided'), 'EN explain prompt must use conversation history');
+    assert.ok(getExplainPrompt('id').includes('Riwayat percakapan disertakan'), 'ID explain prompt must use conversation history');
+    // Quiz prompts must ground every question in the provided material
+    // (user report: quizzes drifting off the material).
+    assert.ok(getQuizPrompt('en').includes('GROUNDING'), 'EN quiz prompt must contain the grounding rule');
+    assert.ok(getQuizPrompt('id').includes('BERBASIS MATERI'), 'ID quiz prompt must contain the grounding rule');
     assert.ok(getHintPrompt('en').includes('Nope, the question is locked 🔒'), 'EN hint prompt must use English refusal');
     assert.ok(getHintPrompt('id').includes('Nope, soalnya udah dikunci 🔒'), 'ID hint prompt must use Indonesian refusal');
 
