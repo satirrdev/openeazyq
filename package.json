@@ -20,7 +20,7 @@
     "openai": "^7.47.0",
     "pdfjs-dist": "^6.5.438",
     "word-extractor": "^1.0.4",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
   },
   "overrides": {
     "form-data": "^4.0.2",
