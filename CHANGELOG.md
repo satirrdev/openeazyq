@@ -14,7 +14,7 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 - **Manual Priority label:** Admins can grant or revoke the Prioritas label for any user, independent of Premium: a PRIORITY badge and a Priority toggle button in the panel's user table (`POST /api/users/:id/priority`), or the admin-only Telegram command `/priority <userId> [on|off]` (no mode toggles; the user is notified when granted). Manual Priority drives the same perks as package Priority (extraction queue first, one extra AI retry, the label) and turning it off never cancels package-granted priority.
 
-- **`/changelog` command:** Shows curated release notes in chat, in both languages, limited to changes that affect users (features, quotas, packages), ending with a link to this full changelog. Backend-only changes are deliberately not shown there.
+- **`/changelog` command:** Shows curated release notes in chat, in both languages, limited to the latest version and to changes that affect users (features, quotas, packages), ending with a link to this full changelog. Backend-only changes and older versions are deliberately not shown there.
 
 ### Changed
 - **Separate image and file upload quotas:** Photos and document files no longer share one quota. Free users get 5 images/day and 5 files/day (both configurable globally and per user in the admin panel, which gained a File column and a file limit field). Premium users keep unlimited quiz and explanations, but their uploads are now capped at 25 images/day and 20 files/day; `/ceklimit` shows premium users their remaining upload allowances, and hitting a premium upload cap shows a reset-time notice instead of the upgrade upsell. `/catalog` copy now states the premium upload caps.
