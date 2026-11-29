@@ -1,5 +1,6 @@
 const { ask } = require('./llm');
 const { latexToUnicode } = require('./math');
+const rich = require('./rich');
 const store = require('./store');
 const {
   canTakeQuiz,
@@ -230,17 +231,27 @@ async function sendChunk(bot, chatId, text, opts = {}) {
   }
 }
 
-// Send message with Unicode-converted math; split chunks <= 4000 chars; try Markdown, else plain text
+// Send message with Unicode-converted math; split chunks <= 4000 chars; try Markdown, else plain text.
+// With opts.rich, a Telegram Rich Message (Bot API 10.1+) is attempted
+// first as a single message (up to 32768 chars, headings/tables/quotes);
+// any failure falls through to the exact legacy chunked behaviour.
 async function sendSmart(bot, chatId, text, opts = {}) {
   const raw = typeof text === 'string' ? text : String(text || '');
   const clean = raw.trim();
   const safe = latexToUnicode(clean || ERROR_MSG);
+  const { rich: wantRich, ...legacyOpts } = opts;
+
+  if (wantRich) {
+    const sent = await rich.trySendRich(bot, chatId, rich.toRichMarkdown(safe), legacyOpts);
+    if (sent) return sent;
+  }
+
   const chunks = splitIntoChunks(safe, 4000);
 
   let lastSent = null;
   for (let i = 0; i < chunks.length; i++) {
     const isLast = i === chunks.length - 1;
-    const chunkOpts = isLast ? opts : { ...opts, reply_markup: undefined };
+    const chunkOpts = isLast ? legacyOpts : { ...legacyOpts, reply_markup: undefined };
     lastSent = await sendChunk(bot, chatId, chunks[i], chunkOpts);
   }
   return lastSent;
@@ -550,11 +561,8 @@ function register(bot) {
     }
     clearHistory(chatId);
     setState(chatId, { state: 'IDLE', quiz: null, messageId: null, imageBase64: null, material: '', fileText: null, fileName: null, ownerUserId: null });
-    bot.sendMessage(
-      chatId,
-      t(lang, 'start'),
-      { parse_mode: 'Markdown' }
-    );
+    const startText = t(lang, 'start');
+    rich.sendRichOrLegacy(bot, chatId, rich.toRichMarkdown(startText), { legacyText: startText }).catch(() => {});
 
     if (isBrandNewUser && msg.chat && msg.chat.type === 'private') {
       const refMatch = /^\/start(?:@\w+)?\s+ref_(\d+)\s*$/.exec(msg.text || '');
@@ -606,7 +614,8 @@ function register(bot) {
         `${t(lang, 'ceklimit_image', { used: premiumImageDisplay })}\n` +
         `${t(lang, 'ceklimit_file', { used: premiumFileDisplay })}\n` +
         `${t(lang, 'ceklimit_reset')}\n\n` +
-        `${lang === 'id' ? 'Gaskeun latihan sepuasnya tanpa batas harian! 🚀' : 'Enjoy unlimited practice without daily limits! 🚀'}`
+        `${lang === 'id' ? 'Gaskeun latihan sepuasnya tanpa batas harian! 🚀' : 'Enjoy unlimited practice without daily limits! 🚀'}`,
+        { rich: true }
       );
       return;
     }
@@ -640,7 +649,7 @@ function register(bot) {
       text += lang === 'id' ? 'Kirim catatan atau materi kamu ke sini buat mulai kuis! 🚀' : 'Send your notes or study material here to start a quiz! 🚀';
     }
 
-    await sendSmart(bot, msg.chat.id, text);
+    await sendSmart(bot, msg.chat.id, text, { rich: true });
   });
 
   bot.onText(/\/iduser/, (msg) => {
@@ -688,13 +697,13 @@ function register(bot) {
   bot.onText(/\/catalog/, (msg) => {
     const userId = msg.from ? msg.from.id : msg.chat.id;
     const lang = getUserLanguage(userId);
-    bot.sendMessage(msg.chat.id, t(lang, 'catalog_msg'), { parse_mode: 'Markdown' }).catch(() => {});
+    rich.sendRichOrLegacy(bot, msg.chat.id, t(lang, 'catalog_msg')).catch(() => {});
   });
 
   bot.onText(/^\/changelog(?:@\w+)?$/, (msg) => {
     const userId = msg.from ? msg.from.id : msg.chat.id;
     const lang = getUserLanguage(userId);
-    bot.sendMessage(msg.chat.id, t(lang, 'changelog_msg'), { parse_mode: 'Markdown' }).catch(() => {});
+    rich.sendRichOrLegacy(bot, msg.chat.id, t(lang, 'changelog_msg')).catch(() => {});
   });
 
   bot.onText(/^\/referral(?:@\w+)?$/, (msg) => {
@@ -702,10 +711,10 @@ function register(bot) {
     const lang = getUserLanguage(userId);
     const stats = getReferralStats(userId);
     const link = `https://t.me/gampanginbot?start=ref_${userId}`;
-    bot.sendMessage(
+    rich.sendRichOrLegacy(
+      bot,
       msg.chat.id,
-      t(lang, 'referral_msg', { link, count: stats.referralCount, days: REFERRAL_REWARD_DAYS, max: REFERRAL_MAX_INVITES }),
-      { parse_mode: 'Markdown' }
+      t(lang, 'referral_msg', { link, count: stats.referralCount, days: REFERRAL_REWARD_DAYS, max: REFERRAL_MAX_INVITES })
     ).catch(() => {});
   });
 
@@ -1136,7 +1145,8 @@ function register(bot) {
           chatId,
           `${header}\n${yourAnswer}${correctNote}\n\n` +
             `💡 _${quiz.explanation}_\n\n` +
-            `${nextPrompt}`
+            `${nextPrompt}`,
+          { rich: true }
         );
         return;
       }
@@ -1384,7 +1394,7 @@ function register(bot) {
       }
       reservationCommitted = true;
       setState(chatId, { state: 'IDLE' });
-      await sendSmart(bot, chatId, cleanMarkdown(reply));
+      await sendSmart(bot, chatId, cleanMarkdown(reply), { rich: true });
     } catch (e) {
       if (!reservationCommitted) releaseQuotaReservation(reservation);
       console.error('Follow-up error:', e);
@@ -1421,6 +1431,7 @@ function register(bot) {
       reservationCommitted = true;
       const sent = await sendSmart(bot, chatId, buildQuestionText(quiz, lang), {
         reply_markup: buildQuizKeyboard(),
+        rich: true,
       });
       setState(chatId, {
         state: 'AWAITING_ANSWER',
@@ -1471,7 +1482,7 @@ function register(bot) {
             throw new Error('Explain quota reservation could not be committed');
           }
           reservationCommitted = true;
-          await sendSmart(bot, chatId, cleanMarkdown(cached));
+          await sendSmart(bot, chatId, cleanMarkdown(cached), { rich: true });
           setState(chatId, { state: 'IDLE', imageBase64: null });
           return;
         }
@@ -1507,7 +1518,7 @@ function register(bot) {
         throw new Error('Explain quota reservation could not be committed');
       }
       reservationCommitted = true;
-      await sendSmart(bot, chatId, cleanMarkdown(explanation));
+      await sendSmart(bot, chatId, cleanMarkdown(explanation), { rich: true });
       setState(chatId, { state: 'IDLE', imageBase64: null });
     } catch (e) {
       if (!reservationCommitted) releaseQuotaReservation(reservation);

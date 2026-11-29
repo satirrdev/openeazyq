@@ -5,6 +5,14 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-29
+
+### Added
+- **Telegram Rich Messages (`rich.js`):** The bot now sends its main content through `sendRichMessage` (Bot API 10.1, June 2026), which renders GitHub-flavored Rich Markdown natively in Telegram: section headings, tables, block quotes, spoilers, and collapsible sections, with a 32,768-character limit instead of the classic 4,096. Covered messages: explanations, follow-up answers, quiz questions, quiz feedback, /ceklimit, /start, /catalog, /changelog, and /referral. The integration is defensive by design: the bot's canonical text stays legacy Markdown, a converter upgrades it for the rich attempt (`*bold*` → `**bold**`, standalone bold titles → `##` headings, `•` bullets → lists), rich-authored templates degrade back through the reverse converter, any failure falls back to the exact previous chunked legacy send, a 404/401 latches the rich path off for the process lifetime, and `RICH_MESSAGES=off` disables it entirely without a code change. Because node-telegram-bot-api 0.66 has no sendRichMessage, the call goes directly to the Bot API over HTTPS with the bot token.
+
+### Changed
+- **More colorful templates:** /catalog is now a real price table (and the English catalog is finally in English; both language blocks previously carried the Indonesian text), /referral and /changelog use headings, bold highlights, and quote blocks, and /start plus /ceklimit render their titles as rich headings. The explain prompts now encourage standalone bold section titles, lists, and comparison tables so AI answers use the rich rendering too.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

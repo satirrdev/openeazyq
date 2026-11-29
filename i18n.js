@@ -64,11 +64,11 @@ const STRINGS = {
     redeem_exhausted:
       '😔 Sorry, this redeem code has reached its maximum usage limit and is fully claimed.',
     referral_msg:
-      '🎁 *Invite Friends Program*\n\n' +
-      'Share the link below with your friends. For every NEW friend who joins GampangBot through your link, you get *{days} days of Premium FREE* for up to {max} friends, and the rewards keep stacking.\n\n' +
+      '## 🎁 Invite Friends Program\n\n' +
+      'Share the link below with your friends. For every **NEW** friend who joins GampangBot through your link, you get **{days} days of Premium FREE** for up to {max} friends, and the rewards keep stacking.\n\n' +
       'Your invite link:\n`{link}`\n\n' +
-      'Friends who joined through your link: *{count} of max {max}*\n\n' +
-      'Great to share in class groups or with friends preparing for exams!',
+      'Friends who joined through your link: **{count} of max {max}**\n\n' +
+      '> Great to share in class groups or with friends preparing for exams!',
     referral_welcome:
       '🎉 You joined through a friend\'s invite link. They just received {days} days of Premium as a reward for inviting you. Happy studying!',
     referral_reward:
@@ -76,30 +76,22 @@ const STRINGS = {
       'You received *+{days} days of Premium* (total friends invited: {count}).\n' +
       'Your Premium is now active until: {date} WIB',
     catalog_msg:
-      '🛒 *Katalog Premium GampangBot*\n\n' +
-      '*Paket 7 Hari: Rp10.000*\n' +
-      'Durasi: 7 hari\n' +
-      'Fitur: Quiz & Penjelasan tanpa batas, upload gambar maks 25/hari & file maks 20/hari\n' +
-      'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
-      '*Paket 30 Hari: Rp29.000*\n' +
-      'Durasi: 30 hari\n' +
-      'Fitur: semua fitur paket 7 hari, hemat Rp11.000 dibanding beli mingguan 4 kali\n' +
-      'Cocok buat: musim ujian sebulan penuh\n\n' +
-      '*Paket 90 Hari: Rp59.000*\n' +
-      'Durasi: 90 hari\n' +
-      'Fitur: semua fitur di atas, plus antrean prioritas saat server sibuk, coba fitur baru duluan, dan label Prioritas di akunmu\n' +
-      'Cocok buat: satu semester penuh, persiapan ujian besar\n\n' +
-      '📌 *Cara beli:* ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
-      '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
+      '## 🛒 GampangBot Premium Catalog\n\n' +
+      '| Package | Price | Best For |\n' +
+      '|:--------|:------|:---------|\n' +
+      '| **7 Days** | Rp10.000 | Trying it out, or exam week |\n' +
+      '| **30 Days** | Rp29.000 | A full month of exam season |\n' +
+      '| **90 Days** | Rp59.000 | A full semester, big exam prep |\n\n' +
+      'Every package includes **unlimited Quizzes & Explanations**, image uploads up to **25/day** & file uploads up to **20/day**.\n\n' +
+      'The 30-day package **saves Rp11.000** versus buying the weekly package 4 times. The 90-day package adds **priority queue** when the server is busy, **early access to new features**, and a **Priority label** on your account.\n\n' +
+      '> 📌 **How to buy:** type /iduser, chat the owner @satirvx, send your ID and pick a package, pay as the owner directs, and your account is upgraded right away.\n\n' +
+      '🎁 Have a promo code? Redeem it with /redeem CODE',
     changelog_msg:
-      '🆕 *GampangBot Updates*\n\n' +
-      '*v1.3.0*\n' +
-      '• You can now send study files and exam blueprints (PDF, Word, Excel, PowerPoint, and more, max 10MB). The bot reads the content, and the material can go straight into a quiz or an explanation.\n' +
-      '• /referral: invite friends with your personal link and earn 3 days of Premium per friend (max 10 friends).\n' +
-      '• Photo and file quotas are now separate: free users get 5 photos and 5 files per day.\n' +
-      '• Premium users: quizzes and explanations stay unlimited, uploads are capped at 25 photos and 20 files per day.\n' +
-      '• Priority users: file uploads are processed first when the server is busy.\n' +
-      '• Explanations now remember your conversation, so follow-up questions connect, and you can ask for longer, more detailed answers. Quizzes also stick closer to your material.\n\n' +
+      '## 🆕 GampangBot Updates\n\n' +
+      '### v1.3.1\n' +
+      '- ✨ Explanations and quizzes now render as **rich text**: section headings, tables, and quotes make them much easier to read.\n' +
+      '- 🎨 Bot messages like /start, /catalog, /ceklimit, and /referral are now more colorful and neatly structured.\n' +
+      '- 📚 Explanations can use comparison tables and dedicated tip sections.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
@@ -190,11 +182,11 @@ const STRINGS = {
     redeem_exhausted:
       '😔 Yah, kuota pemakaian kode redeem ini udah habis diklaim pengguna lain.',
     referral_msg:
-      '🎁 *Program Undang Teman*\n\n' +
-      'Bagikan link di bawah ke temanmu. Setiap teman BARU yang gabung GampangBot lewat link kamu, kamu dapat *Premium {days} hari GRATIS* (maksimal {max} teman), dan hadiahnya ditumpuk terus.\n\n' +
+      '## 🎁 Program Undang Teman\n\n' +
+      'Bagikan link di bawah ke temanmu. Setiap teman **BARU** yang gabung GampangBot lewat link kamu, kamu dapat **Premium {days} hari GRATIS** (maksimal {max} teman), dan hadiahnya ditumpuk terus.\n\n' +
       'Link undangan kamu:\n`{link}`\n\n' +
-      'Teman yang sudah gabung lewat link kamu: *{count} dari maksimal {max} orang*\n\n' +
-      'Cocok dibagikan ke grup kelas atau teman yang lagi persiapan ulangan!',
+      'Teman yang sudah gabung lewat link kamu: **{count} dari maksimal {max} orang**\n\n' +
+      '> Cocok dibagikan ke grup kelas atau teman yang lagi persiapan ulangan!',
     referral_welcome:
       '🎉 Kamu gabung lewat link undangan temanmu. Dia baru saja dapat Premium {days} hari sebagai hadiah karena mengajak kamu. Selamat belajar!',
     referral_reward:
@@ -202,30 +194,22 @@ const STRINGS = {
       'Kamu dapat *Premium +{days} hari* (total teman yang kamu ajak: {count}).\n' +
       'Premium kamu sekarang aktif sampai: {date} WIB',
     catalog_msg:
-      '🛒 *Katalog Premium GampangBot*\n\n' +
-      '*Paket 7 Hari: Rp10.000*\n' +
-      'Durasi: 7 hari\n' +
-      'Fitur: Quiz & Penjelasan tanpa batas, upload gambar maks 25/hari & file maks 20/hari\n' +
-      'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
-      '*Paket 30 Hari: Rp29.000*\n' +
-      'Durasi: 30 hari\n' +
-      'Fitur: semua fitur paket 7 hari, hemat Rp11.000 dibanding beli mingguan 4 kali\n' +
-      'Cocok buat: musim ujian sebulan penuh\n\n' +
-      '*Paket 90 Hari: Rp59.000*\n' +
-      'Durasi: 90 hari\n' +
-      'Fitur: semua fitur di atas, plus antrean prioritas saat server sibuk, coba fitur baru duluan, dan label Prioritas di akunmu\n' +
-      'Cocok buat: satu semester penuh, persiapan ujian besar\n\n' +
-      '📌 *Cara beli:* ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
+      '## 🛒 Katalog Premium GampangBot\n\n' +
+      '| Paket | Harga | Cocok Buat |\n' +
+      '|:------|:------|:-----------|\n' +
+      '| **7 Hari** | Rp10.000 | Coba dulu, atau pas minggu ulangan |\n' +
+      '| **30 Hari** | Rp29.000 | Musim ujian sebulan penuh |\n' +
+      '| **90 Hari** | Rp59.000 | Satu semester penuh, persiapan ujian besar |\n\n' +
+      'Semua paket dapat **Quiz & Penjelasan tanpa batas**, upload gambar maks **25/hari** & file maks **20/hari**.\n\n' +
+      'Paket 30 hari **hemat Rp11.000** dibanding beli mingguan 4 kali. Paket 90 hari dapat bonus **antrean prioritas** saat server sibuk, **coba fitur baru duluan**, dan **label Prioritas** di akunmu.\n\n' +
+      '> 📌 **Cara beli:** ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     changelog_msg:
-      '🆕 *Update GampangBot*\n\n' +
-      '*v1.3.0*\n' +
-      '• Sekarang bisa kirim file materi & kisi-kisi (PDF, Word, Excel, PowerPoint, dan lainnya, maks 10MB). Bot bacakan isinya, lalu materinya bisa langsung dibuat kuis atau penjelasan.\n' +
-      '• /referral: undang teman pakai link pribadi, dapat Premium 3 hari per teman (maks 10 teman).\n' +
-      '• Kuota foto & file sekarang terpisah: user gratis dapat 5 foto dan 5 file per hari.\n' +
-      '• User Premium: kuis & penjelasan tetap tanpa batas, upload maks 25 foto dan 20 file per hari.\n' +
-      '• User Prioritas: upload file didahulukan pas server lagi ramai.\n' +
-      '• Penjelasan sekarang mengingat percakapanmu, jadi pertanyaan lanjutan nyambung dan kamu bisa minta jawaban yang lebih panjang dan detail. Kuis juga dibuat lebih sesuai dengan materimu.\n\n' +
+      '## 🆕 Update GampangBot\n\n' +
+      '### v1.3.1\n' +
+      '- ✨ Penjelasan dan kuis sekarang tampil **rich text**: ada judul bagian, tabel, dan kutipan, jadi jauh lebih enak dibaca.\n' +
+      '- 🎨 Pesan bot seperti /start, /catalog, /ceklimit, dan /referral sekarang lebih berwarna dan rapi.\n' +
+      '- 📚 Penjelasan bisa memakai tabel perbandingan dan bagian tips khusus.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
@@ -337,7 +321,8 @@ GUIDELINES:
 4. Language: English (clear, engaging, practical analogies, easy to understand).
 5. Output must be solid, substantive, and conceptually deep, not light or superficial.
 6. Math formatting: write math in simple Unicode that works everywhere (example: x², √2, 3/4, π, ≤, ×). Do NOT use LaTeX commands like \\frac{}, \\sqrt{}, ^{}, $...$.
-7. Conversation history is provided with the request when there is any. The user may refer back to earlier material, questions, or answers ("the one before", "that formula"), so use that context and continue the conversation instead of starting over.`;
+7. Conversation history is provided with the request when there is any. The user may refer back to earlier material, questions, or answers ("the one before", "that formula"), so use that context and continue the conversation instead of starting over.
+8. Formatting: write in Telegram Markdown (*bold* for key terms and standalone section titles, _italic_, inline code) and structure longer answers with standalone bold titles and "- " lists. When comparing items or data, a Markdown table is welcome. The bot renders your answer as rich text with headings and tables.`;
 
 const EXPLAIN_SYSTEM_PROMPT_ID = `You are GampangBot, an expert conceptual tutor for Indonesian high school/university students.
 Task: Jelaskan materi, atau jawab pertanyaan belajar user, dengan jelas dan lengkap supaya mudah diikuti.
@@ -349,7 +334,8 @@ PANDUAN:
 4. Language: Indonesian (gaya santai, analogi praktis, mudah dipahami).
 5. Output must be solid, substantive, and conceptually deep, not too light or superficial (penjelasan berbobot dan mendalam).
 6. Math formatting: write math in simple Unicode that works everywhere (contoh: x², √2, 3/4, π, ≤, ×). Do NOT use LaTeX commands like \\frac{}, \\sqrt{}, ^{}, $...$.
-7. Riwayat percakapan disertakan bersama permintaan bila ada. User bisa merujuk ke materi, pertanyaan, atau jawaban sebelumnya ("yang tadi", "rumus itu"), jadi pakai konteks itu dan lanjutkan percakapannya, jangan mengulang dari nol.`;
+7. Riwayat percakapan disertakan bersama permintaan bila ada. User bisa merujuk ke materi, pertanyaan, atau jawaban sebelumnya ("yang tadi", "rumus itu"), jadi pakai konteks itu dan lanjutkan percakapannya, jangan mengulang dari nol.
+8. Format: tulis dengan Markdown Telegram (*tebal* untuk istilah kunci dan judul bagian yang berdiri sendiri, _miring_, kode sebaris) dan susun jawaban panjang dengan judul bagian tebal dan daftar "- ". Kalau membandingkan item atau data, tabel Markdown juga boleh. Bot akan menampilkannya sebagai rich text dengan judul dan tabel.`;
 
 const HINT_SYSTEM_PROMPT_EN = `You are GampangBot, a firm but supportive quiz proctor for students.
 Context: The user is currently answering a locked multiple-choice quiz. The user sent a message that might be asking to CHANGE the question, or trying to fish for the answer.
