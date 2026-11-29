@@ -688,13 +688,13 @@ function register(bot) {
   bot.onText(/\/catalog/, (msg) => {
     const userId = msg.from ? msg.from.id : msg.chat.id;
     const lang = getUserLanguage(userId);
-    bot.sendMessage(msg.chat.id, t(lang, 'catalog_msg'), { parse_mode: 'Markdown' });
+    bot.sendMessage(msg.chat.id, t(lang, 'catalog_msg'), { parse_mode: 'Markdown' }).catch(() => {});
   });
 
   bot.onText(/^\/changelog(?:@\w+)?$/, (msg) => {
     const userId = msg.from ? msg.from.id : msg.chat.id;
     const lang = getUserLanguage(userId);
-    bot.sendMessage(msg.chat.id, t(lang, 'changelog_msg'), { parse_mode: 'Markdown' });
+    bot.sendMessage(msg.chat.id, t(lang, 'changelog_msg'), { parse_mode: 'Markdown' }).catch(() => {});
   });
 
   bot.onText(/^\/referral(?:@\w+)?$/, (msg) => {
@@ -706,7 +706,7 @@ function register(bot) {
       msg.chat.id,
       t(lang, 'referral_msg', { link, count: stats.referralCount, days: REFERRAL_REWARD_DAYS, max: REFERRAL_MAX_INVITES }),
       { parse_mode: 'Markdown' }
-    );
+    ).catch(() => {});
   });
 
   bot.onText(/\/upgrade(?:\s+(.+))?/, async (msg, match) => {

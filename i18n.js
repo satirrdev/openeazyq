@@ -66,7 +66,7 @@ const STRINGS = {
     referral_msg:
       '🎁 *Invite Friends Program*\n\n' +
       'Share the link below with your friends. For every NEW friend who joins GampangBot through your link, you get *{days} days of Premium FREE* for up to {max} friends, and the rewards keep stacking.\n\n' +
-      'Your invite link:\n{link}\n\n' +
+      'Your invite link:\n`{link}`\n\n' +
       'Friends who joined through your link: *{count} of max {max}*\n\n' +
       'Great to share in class groups or with friends preparing for exams!',
     referral_welcome:
@@ -191,7 +191,7 @@ const STRINGS = {
     referral_msg:
       '🎁 *Program Undang Teman*\n\n' +
       'Bagikan link di bawah ke temanmu. Setiap teman BARU yang gabung GampangBot lewat link kamu, kamu dapat *Premium {days} hari GRATIS* (maksimal {max} teman), dan hadiahnya ditumpuk terus.\n\n' +
-      'Link undangan kamu:\n{link}\n\n' +
+      'Link undangan kamu:\n`{link}`\n\n' +
       'Teman yang sudah gabung lewat link kamu: *{count} dari maksimal {max} orang*\n\n' +
       'Cocok dibagikan ke grup kelas atau teman yang lagi persiapan ulangan!',
     referral_welcome:

@@ -240,6 +240,15 @@ async function runBotTests() {
     assert.ok(msg, 'a referral message must be sent');
     assert.ok(msg.text.includes(`https://t.me/gampanginbot?start=ref_${INVITER}`), 'must contain the personal deep link');
     assert.ok(msg.text.includes('2'), 'must show the invited count');
+    // Regression: the deep link contains an underscore (ref_<id>), which in
+    // Telegram legacy Markdown opens an italic entity that never closes.
+    // Telegram rejected the whole message with a 400 and the unhandled
+    // rejection shut the bot down (2026-11-29 deploy). The link must stay
+    // wrapped in a code span so it renders literally (and tap-to-copy).
+    assert.ok(
+      msg.text.includes('`https://t.me/gampanginbot?start=ref_' + INVITER + '`'),
+      'the deep link must be wrapped in backticks so Telegram accepts the message'
+    );
   });
 }
 
