@@ -91,7 +91,8 @@ const STRINGS = {
       '### v1.3.1\n' +
       '- ✨ Explanations and quizzes now render as **rich text**: section headings, tables, and quotes make them much easier to read.\n' +
       '- 🎨 Bot messages like /start, /catalog, /ceklimit, and /referral are now more colorful and neatly structured.\n' +
-      '- 📚 Explanations can use comparison tables and dedicated tip sections.\n\n' +
+      '- 📚 Explanations can use comparison tables and dedicated tip sections.\n' +
+      '- 🧮 Math formulas now render as clean LaTeX math.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
@@ -209,7 +210,8 @@ const STRINGS = {
       '### v1.3.1\n' +
       '- ✨ Penjelasan dan kuis sekarang tampil **rich text**: ada judul bagian, tabel, dan kutipan, jadi jauh lebih enak dibaca.\n' +
       '- 🎨 Pesan bot seperti /start, /catalog, /ceklimit, dan /referral sekarang lebih berwarna dan rapi.\n' +
-      '- 📚 Penjelasan bisa memakai tabel perbandingan dan bagian tips khusus.\n\n' +
+      '- 📚 Penjelasan bisa memakai tabel perbandingan dan bagian tips khusus.\n' +
+      '- 🧮 Rumus matematika sekarang tampil sebagai rumus LaTeX yang rapi.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
@@ -280,7 +282,7 @@ CRITICAL CONSTRAINTS:
 }
 3. Difficulty: Medium (focus on understanding concepts, not rote memorization).
 4. Output Language: MUST be in clear, natural English, regardless of the input language.
-5. Math formatting: write math in simple Unicode that works everywhere (example: x², √2, 3/4, π, ≤, ×). Do NOT use LaTeX commands like \\frac{}, \\sqrt{}, ^{}, $...$.
+5. Math formatting: write formulas in LaTeX, which the bot renders as real math: inline formulas inside $...$ (example: $x^2 + 3x - 4 = 0$) and important formulas on their own line inside $$...$$ (example: $$\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$). Use \\frac{}{} for fractions, \\sqrt{} for roots, ^{} and _{} for powers and indexes, and Greek letters like \\pi and \\theta. Plain numbers, comparisons, and units in normal text stay as they are.
 6. Paragraphs and explanations must be solid, substantive, and conceptually deep, not too light or superficial.
 7. CRITICAL: Your ONLY job is to create ONE quiz question from the material. NEVER solve, derive, calculate, or explain the material's math. NEVER show working steps or derivations. In the explanation, state the conceptual principle directly without arithmetic derivations.
 8. Do not include verbose introductory greetings, conversational filler, or preamble. Output must start directly with '{' and end with '}'.
@@ -305,7 +307,7 @@ CRITICAL CONSTRAINTS:
 }
 3. Difficulty: Medium (focus on understanding concepts, not rote memorization).
 4. Output Language: MUST be in casual, clear Indonesian (Bahasa Indonesia santai, analogi praktis, mudah dipahami), regardless of the input language.
-5. Math formatting: write math in simple Unicode that works everywhere (contoh: x², √2, 3/4, π, ≤, ×). Do NOT use LaTeX commands like \\frac{}, \\sqrt{}, ^{}, $...$.
+5. Math formatting: write formulas in LaTeX, which the bot renders as real math: inline formulas inside $...$ (contoh: $x^2 + 3x - 4 = 0$) and important formulas on their own line inside $$...$$ (contoh: $$\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$). Use \\frac{}{} for fractions, \\sqrt{} for roots, ^{} and _{} for powers and indexes, and Greek letters like \\pi and \\theta. Plain numbers, comparisons, and units in normal text stay as they are.
 6. Paragraphs and explanations must be solid, substantive, and conceptually deep, not too light or superficial.
 7. CRITICAL: Your ONLY job is to create ONE quiz question from the material. NEVER solve, derive, calculate, or explain the material's math. NEVER show working steps or derivations. In the explanation, state the conceptual principle directly without arithmetic derivations.
 8. Do not include verbose introductory greetings, conversational filler, or preamble. Output must start directly with '{' and end with '}'.
@@ -320,7 +322,7 @@ GUIDELINES:
 3. Do not include verbose introductory greetings or conversational filler. Go straight to the substance.
 4. Language: English (clear, engaging, practical analogies, easy to understand).
 5. Output must be solid, substantive, and conceptually deep, not light or superficial.
-6. Math formatting: write math in simple Unicode that works everywhere (example: x², √2, 3/4, π, ≤, ×). Do NOT use LaTeX commands like \\frac{}, \\sqrt{}, ^{}, $...$.
+6. Math formatting: write formulas in LaTeX, which the bot renders as real math: inline formulas inside $...$ (example: $x^2 + 3x - 4 = 0$) and important formulas on their own line inside $$...$$ (example: $$\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$). Use \\frac{}{} for fractions, \\sqrt{} for roots, ^{} and _{} for powers and indexes, and Greek letters like \\pi and \\theta. Plain numbers, comparisons, and units in normal text stay as they are.
 7. Conversation history is provided with the request when there is any. The user may refer back to earlier material, questions, or answers ("the one before", "that formula"), so use that context and continue the conversation instead of starting over.
 8. Formatting: write in Telegram Markdown (*bold* for key terms and standalone section titles, _italic_, inline code) and structure longer answers with standalone bold titles and "- " lists. When comparing items or data, a Markdown table is welcome. The bot renders your answer as rich text with headings and tables.`;
 
@@ -333,7 +335,7 @@ PANDUAN:
 3. Jangan pakai salam pembuka yang bertele-tele atau basa-basi. Langsung ke isi.
 4. Language: Indonesian (gaya santai, analogi praktis, mudah dipahami).
 5. Output must be solid, substantive, and conceptually deep, not too light or superficial (penjelasan berbobot dan mendalam).
-6. Math formatting: write math in simple Unicode that works everywhere (contoh: x², √2, 3/4, π, ≤, ×). Do NOT use LaTeX commands like \\frac{}, \\sqrt{}, ^{}, $...$.
+6. Math formatting: write formulas in LaTeX, which the bot renders as real math: inline formulas inside $...$ (contoh: $x^2 + 3x - 4 = 0$) and important formulas on their own line inside $$...$$ (contoh: $$\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$). Use \\frac{}{} for fractions, \\sqrt{} for roots, ^{} and _{} for powers and indexes, and Greek letters like \\pi and \\theta. Plain numbers, comparisons, and units in normal text stay as they are.
 7. Riwayat percakapan disertakan bersama permintaan bila ada. User bisa merujuk ke materi, pertanyaan, atau jawaban sebelumnya ("yang tadi", "rumus itu"), jadi pakai konteks itu dan lanjutkan percakapannya, jangan mengulang dari nol.
 8. Format: tulis dengan Markdown Telegram (*tebal* untuk istilah kunci dan judul bagian yang berdiri sendiri, _miring_, kode sebaris) dan susun jawaban panjang dengan judul bagian tebal dan daftar "- ". Kalau membandingkan item atau data, tabel Markdown juga boleh. Bot akan menampilkannya sebagai rich text dengan judul dan tabel.`;
 
@@ -350,7 +352,7 @@ Strict Rules:
 - NEVER reveal the correct answer, its letter (A/B/C/D), or its exact text.
 - Do NOT say which options are wrong/correct. No elimination hints.
 - Keep it short: 1 refusal sentence + max 2 sentences of clue.
-- Math formatting: write math in simple Unicode (x², √2, π, ≤, ×). Do NOT use LaTeX commands.
+- Math formatting: LaTeX formulas are welcome ($...$ inline, $$...$$ on their own line); the bot renders them as real math or converts them for display.
 - Format: plain text only, max 3 sentences total.`;
 
 const HINT_SYSTEM_PROMPT_ID = `You are GampangBot, a firm but supportive quiz proctor for students.
@@ -366,7 +368,7 @@ Strict Rules:
 - NEVER reveal the correct answer, its letter (A/B/C/D), or its exact text.
 - Do NOT say which options are wrong/correct. No elimination hints.
 - Keep it short: 1 refusal sentence + max 2 sentences of clue.
-- Math formatting: write math in simple Unicode (x², √2, π, ≤, ×). Do NOT use LaTeX commands.
+- Math formatting: LaTeX formulas are welcome ($...$ inline, $$...$$ on their own line); the bot renders them as real math or converts them for display.
 - Format: plain text only, max 3 sentences total.`;
 
 function getQuizPrompt(lang) {

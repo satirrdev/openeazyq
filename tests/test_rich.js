@@ -166,8 +166,11 @@ async function runTransportTests() {
 const OpenAI = require('openai');
 const clientPrototype = new OpenAI({ apiKey: 'dummy' }).chat.completions.constructor.prototype;
 const EXPLAIN_REPLY = '*Judul Materi*\n\nIsi penjelasan dengan *istilah penting* di dalamnya.';
-clientPrototype.create = async function () {
-  return { choices: [{ message: { content: EXPLAIN_REPLY } }] };
+const LATEX_REPLY = '*Rumus Kuadrat*\n\nPakai $$\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$ untuk mencari akar dari $x^2$ ya.';
+clientPrototype.create = async function (params) {
+  const serialized = JSON.stringify((params && params.messages) || '');
+  const content = serialized.includes('fungsi kuadrat') ? LATEX_REPLY : EXPLAIN_REPLY;
+  return { choices: [{ message: { content } }] };
 };
 
 function createMockBot() {
@@ -244,6 +247,37 @@ async function runBotIntegrationTests() {
     rich._setTransport(null);
     rich._resetRichSupport();
   });
+
+  await test('the rich path preserves LaTeX formulas verbatim', async () => {
+    rich._resetRichSupport();
+    const payloads = [];
+    rich._setTransport(async (token, payload) => {
+      payloads.push(payload);
+      return { status: 200, body: { ok: true, result: { message_id: 950, chat: { id: payload.chat_id } } } };
+    });
+    const U = 992003;
+    await dispatchMessage(privateMsg(U, '/explain Materi fungsi kuadrat dan cara mencari akarnya.'));
+    assert.strictEqual(payloads.length, 1, 'exactly one rich send must happen');
+    const md = payloads[0].rich_message.markdown;
+    assert.ok(md.includes('$$\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$'), 'the display formula must survive untouched');
+    assert.ok(md.includes('$x^2$'), 'the inline formula must survive untouched');
+    assert.ok(!md.includes('√'), 'the rich path must not Unicode-convert formulas');
+    rich._setTransport(null);
+  });
+
+  await test('the legacy fallback converts LaTeX formulas to Unicode', async () => {
+    rich._resetRichSupport();
+    rich._setTransport(async () => ({ status: 404, body: { ok: false, description: 'Not Found' } }));
+    const U = 992004;
+    const before = sentMessages.length;
+    await dispatchMessage(privateMsg(U, '/explain Materi fungsi kuadrat lanjutan tentang diskriminan.'));
+    const fresh = sentMessages.slice(before);
+    const delivered = fresh.map((m) => String(m.text)).join('\n');
+    assert.ok(delivered.includes('√'), 'the fallback must show the Unicode-converted formula');
+    assert.ok(!delivered.includes('\\frac'), 'no raw LaTeX may leak into the legacy message');
+    rich._setTransport(null);
+    rich._resetRichSupport();
+  });
 }
 
 async function runReleaseTests() {
@@ -264,6 +298,13 @@ async function runReleaseTests() {
       assert.ok(msg.includes('v1.3.1'), `${lang} changelog must list v1.3.1`);
       assert.ok(!msg.includes('v1.3.0'), `${lang} changelog must not list older versions`);
       assert.ok(msg.includes('CHANGELOG.md'), `${lang} changelog must link the full changelog`);
+    }
+    const { getExplainPrompt, getQuizPrompt } = require('../i18n');
+    for (const lang of ['en', 'id']) {
+      assert.ok(getExplainPrompt(lang).includes('$$'), `${lang} explain prompt must use LaTeX display math`);
+      assert.ok(getExplainPrompt(lang).includes('\\frac'), `${lang} explain prompt must show LaTeX commands`);
+      assert.ok(!getExplainPrompt(lang).includes('Do NOT use LaTeX'), `${lang} explain prompt must not ban LaTeX`);
+      assert.ok(getQuizPrompt(lang).includes('$$'), `${lang} quiz prompt must use LaTeX display math`);
     }
     const catalog = t('id', 'catalog_msg');
     assert.ok(catalog.includes('| Paket | Harga |'), 'the catalog must be a rich table');

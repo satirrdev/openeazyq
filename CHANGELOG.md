@@ -12,6 +12,7 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ### Changed
 - **More colorful templates:** /catalog is now a real price table (and the English catalog is finally in English; both language blocks previously carried the Indonesian text), /referral and /changelog use headings, bold highlights, and quote blocks, and /start plus /ceklimit render their titles as rich headings. The explain prompts now encourage standalone bold section titles, lists, and comparison tables so AI answers use the rich rendering too.
+- **LaTeX formulas:** the explain, quiz, and hint prompts now write formulas in LaTeX ($...$ inline, $$...$$ display) instead of plain Unicode, rendered as real math in rich messages. The rich send path now passes the source text through untouched so formulas survive; the legacy fallback still converts LaTeX to Unicode first, so formulas stay readable in classic messages and older clients.
 
 ## [1.3.0] - 2026-11-29
 

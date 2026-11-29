@@ -231,21 +231,25 @@ async function sendChunk(bot, chatId, text, opts = {}) {
   }
 }
 
-// Send message with Unicode-converted math; split chunks <= 4000 chars; try Markdown, else plain text.
+// Send message; split chunks <= 4000 chars; try Markdown, else plain text.
 // With opts.rich, a Telegram Rich Message (Bot API 10.1+) is attempted
-// first as a single message (up to 32768 chars, headings/tables/quotes);
-// any failure falls through to the exact legacy chunked behaviour.
+// first as a single message (up to 32768 chars, headings/tables/quotes,
+// native LaTeX formulas), using the source text untouched so $...$ and
+// $$...$$ survive. Any failure falls through to the legacy chunked
+// behaviour, which converts LaTeX to Unicode first so formulas stay
+// readable in classic messages too.
 async function sendSmart(bot, chatId, text, opts = {}) {
   const raw = typeof text === 'string' ? text : String(text || '');
   const clean = raw.trim();
-  const safe = latexToUnicode(clean || ERROR_MSG);
+  const source = clean || ERROR_MSG;
   const { rich: wantRich, ...legacyOpts } = opts;
 
   if (wantRich) {
-    const sent = await rich.trySendRich(bot, chatId, rich.toRichMarkdown(safe), legacyOpts);
+    const sent = await rich.trySendRich(bot, chatId, rich.toRichMarkdown(source), legacyOpts);
     if (sent) return sent;
   }
 
+  const safe = latexToUnicode(source);
   const chunks = splitIntoChunks(safe, 4000);
 
   let lastSent = null;
