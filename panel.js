@@ -892,7 +892,7 @@ function getDashboardHtml() {
             <input type="text" id="limitExplain" required placeholder="e.g. 30 or unlimited">
           </div>
           <div class="field-group">
-            <label for="limitImage">Daily Image Upload Limit (Default: 5)</label>
+            <label for="limitImage">Daily File & Image Upload Limit (Default: 5)</label>
             <input type="text" id="limitImage" required placeholder="e.g. 10 or unlimited">
           </div>
           <button type="submit" class="btn btn-primary">Save Global Limits</button>
@@ -1036,7 +1036,7 @@ function getDashboardHtml() {
           <input type="text" id="userLimitExplain" placeholder="Default global or unlimited">
         </div>
         <div class="field-group">
-          <label for="userLimitImage">Image Upload Daily Limit (Integer or 'unlimited')</label>
+          <label for="userLimitImage">File & Image Upload Daily Limit (Integer or 'unlimited')</label>
           <input type="text" id="userLimitImage" placeholder="Default global or unlimited">
         </div>
         <div class="modal-actions">

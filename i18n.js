@@ -7,7 +7,7 @@ const STRINGS = {
   en: {
     start:
       'Hi! I am GampangBot, your AI exam study partner 🎓\n\n' +
-      'Send me your study material (text or photo/image document), then choose:\n' +
+      'Send me your study material (text, a photo, or a document file such as PDF, Word, Excel, PowerPoint, TXT, including exam blueprint files), then choose:\n' +
       '• *Quiz*: Test your concept mastery with 1 multiple-choice question.\n' +
       '• *Explain*: Get a concise summary of the core concepts.\n\n' +
       'Helpful commands:\n' +
@@ -19,6 +19,13 @@ const STRINGS = {
       '/catalog - View the Premium price catalog',
     received_material: 'Got your material! 📥\nWhat would you like me to do?',
     received_image: 'Got your image! 📸\nWhat would you like me to do?',
+    file_processing: 'On it, reading your file first... ⏳',
+    received_file: 'Got it, I read your file {name}! 📄 It contains about {chars} characters of text.\nWhat would you like me to do?',
+    file_outline_note: 'It was quite long, so I condensed it into a topic outline to keep the quiz & explanation focused on what matters.',
+    file_too_large: 'That file is too big (max 10MB). Please send a smaller one or split it into parts 🙏',
+    file_unsupported: 'I cannot read this file format yet 🙏 Supported: PDF, DOC, DOCX, XLS, XLSX, ODS, CSV, TSV, PPT, PPTX, ODT, ODP, TXT, MD, RTF. Or just send the material as a photo 📸',
+    file_no_text: 'Hmm, I could not find any readable text in this file. It is probably a scanned or photographed document. Please send it as a photo instead and I will break it down from the image 📸',
+    file_failed: 'Oops, failed to read that file. It may be corrupted or password-protected. Please try another file 🙏',
     processing: 'Hold on, processing... ⏳',
     generating_quiz: 'Creating your quiz question... ⏳',
     explaining: 'Explaining your material... ⏳',
@@ -32,7 +39,7 @@ const STRINGS = {
     quota_explain_exhausted:
       "Your Explanation limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
     quota_image_exhausted:
-      "Your Image upload limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
+      "Your File & Image upload limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
     ai_busy: 'AI server is currently busy. Please try resending your material shortly.',
     iduser_msg:
       'Your Telegram ID is:\n`{userId}`\n\nSend this ID to owner @satirvx to upgrade your account to Premium ⭐',
@@ -52,7 +59,7 @@ const STRINGS = {
       '🛒 *Katalog Premium GampangBot*\n\n' +
       '*Paket 7 Hari: Rp10.000*\n' +
       'Durasi: 7 hari\n' +
-      'Fitur: Quiz, Penjelasan, dan upload Gambar tanpa batas\n' +
+      'Fitur: Quiz, Penjelasan, dan upload file & gambar tanpa batas\n' +
       'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
       '*Paket 30 Hari: Rp29.000*\n' +
       'Durasi: 30 hari\n' +
@@ -82,7 +89,7 @@ const STRINGS = {
     ceklimit_title: '📊 *Your Daily Quota Status*',
     ceklimit_quiz: '• Quiz: *{used}*',
     ceklimit_explain: '• Explanation: *{used}*',
-    ceklimit_image: '• Image Upload: *{used}*',
+    ceklimit_image: '• File & Image Upload: *{used}*',
     ceklimit_reset: 'Resets daily at 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
     ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Quiz, Explanations, & Images)',
@@ -95,7 +102,7 @@ const STRINGS = {
   id: {
     start:
       'Halo! Gua GampangBot, asisten belajar ujian lu 🎓\n\n' +
-      'Kirim materi lu (bisa teks atau foto/dokumen gambar materi), terus pilih:\n' +
+      'Kirim materi lu (teks, foto, atau file dokumen: PDF, Word, Excel, PowerPoint, TXT, termasuk file kisi-kisi dari guru), terus pilih:\n' +
       '• *Kuis*: Uji pemahaman konsep lu lewat 1 soal pilihan ganda.\n' +
       '• *Jelasin*: Rangkum dan pahami konsep intinya secara padat.\n\n' +
       'Perintah bantuan:\n' +
@@ -107,6 +114,13 @@ const STRINGS = {
       '/catalog - Lihat katalog harga Premium',
     received_material: 'Oke, dapet materinya! 📥\nMau gw apain nih?',
     received_image: 'Oke, dapet gambarnya! 📸\nMau gw apain nih?',
+    file_processing: 'Siap, lagi gw baca filenya dulu... ⏳',
+    received_file: 'Oke, file {name} berhasil gw baca! 📄 Isinya sekitar {chars} karakter teks.\nMau gw apain nih?',
+    file_outline_note: 'Isinya panjang, jadi udah gw ringkas jadi outline topik biar kuis & penjelasannya fokus ke yang penting.',
+    file_too_large: 'Filenya kegedean nih (maks 10MB). Coba kirim yang lebih kecil atau bagi jadi beberapa file ya 🙏',
+    file_unsupported: 'Format file ini belum bisa gw baca 🙏 Yang didukung: PDF, DOC, DOCX, XLS, XLSX, ODS, CSV, TSV, PPT, PPTX, ODT, ODP, TXT, MD, RTF. Atau kirim materinya sebagai foto aja 📸',
+    file_no_text: 'Hmm, dari file ini nggak ada teks yang bisa gw baca. Kemungkinan isinya hasil scan atau foto. Kirim sebagai foto aja ya, nanti gw bedah dari gambarnya 📸',
+    file_failed: 'Waduh, gagal baca filenya. Mungkin filenya rusak atau dilindungi password. Coba file lain ya 🙏',
     processing: 'Sabar ya, lagi diproses nih... ⏳',
     generating_quiz: 'Oke, lagi gw bikinin soal nih... ⏳',
     explaining: 'Oke, lagi gw jelasin materinya nih... ⏳',
@@ -120,7 +134,7 @@ const STRINGS = {
     quota_explain_exhausted:
       'Limit Penjelasan kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
     quota_image_exhausted:
-      'Limit upload Gambar kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
+      'Limit upload File & Gambar kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
     ai_busy: 'Server AI lagi sibuk nih, coba kirim ulang materi lu bentar lagi ya.',
     iduser_msg:
       'ID Telegram kamu adalah:\n`{userId}`\n\nKirimkan ID ini ke owner @satirvx untuk proses upgrade akun ke Premium ⭐',
@@ -140,7 +154,7 @@ const STRINGS = {
       '🛒 *Katalog Premium GampangBot*\n\n' +
       '*Paket 7 Hari: Rp10.000*\n' +
       'Durasi: 7 hari\n' +
-      'Fitur: Quiz, Penjelasan, dan upload Gambar tanpa batas\n' +
+      'Fitur: Quiz, Penjelasan, dan upload file & gambar tanpa batas\n' +
       'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
       '*Paket 30 Hari: Rp29.000*\n' +
       'Durasi: 30 hari\n' +
@@ -170,7 +184,7 @@ const STRINGS = {
     ceklimit_title: '📊 *Status Kuota Harian Kamu*',
     ceklimit_quiz: '• Kuis: *{used}*',
     ceklimit_explain: '• Penjelasan: *{used}*',
-    ceklimit_image: '• Upload Gambar: *{used}*',
+    ceklimit_image: '• Upload File & Gambar: *{used}*',
     ceklimit_reset: 'Reset setiap 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
     ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Kuis, Penjelasan, & Gambar)',

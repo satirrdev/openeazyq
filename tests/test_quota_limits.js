@@ -1097,8 +1097,8 @@ function registerAllSuites() {
 
       assert.strictEqual(sentMessages.length, 1);
       assert.ok(
-        sentMessages[0].text.includes('Limit upload Gambar kamu sudah habis!') ||
-        sentMessages[0].text.includes('Your Image upload limit is reached!')
+        sentMessages[0].text.includes('Limit upload File & Gambar kamu sudah habis!') ||
+        sentMessages[0].text.includes('Your File & Image upload limit is reached!')
       );
     });
 

@@ -32,6 +32,7 @@ const {
 } = require('./i18n');
 const { responseCache } = require('./cache');
 const { performBackup } = require('./backup');
+const { detectFormat, sniffFormat, extractText } = require('./extract');
 
 const AI_BUSY_MSG = ERROR_MSG;
 
@@ -268,6 +269,65 @@ async function downloadTelegramImageAsBase64(bot, fileId, defaultMime = 'image/j
   }
 }
 
+const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10MB cap for document uploads
+
+// Download a Telegram document file as a raw Buffer (for text extraction)
+async function downloadTelegramFileBuffer(bot, fileId, maxBytes = MAX_FILE_BYTES) {
+  const fileLink = await bot.getFileLink(fileId);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const res = await fetch(fileLink, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`Failed to download Telegram file (${res.status})`);
+    }
+    const rawLen = res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : null;
+    const contentLength = rawLen ? parseInt(rawLen, 10) : NaN;
+    if (!isNaN(contentLength) && contentLength > maxBytes) {
+      controller.abort();
+      throw new Error('File is too large (maximum 10MB)');
+    }
+    const arrayBuffer = await res.arrayBuffer();
+    if (arrayBuffer && arrayBuffer.byteLength > maxBytes) {
+      throw new Error('File is too large (maximum 10MB)');
+    }
+    return Buffer.from(arrayBuffer);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const FILE_OUTLINE_SYSTEM_PROMPT_ID =
+  'Kamu adalah asisten belajar GampangBot. Tugasmu mengubah teks dari file materi atau kisi-kisi yang dikirim user menjadi OUTLINE MATERI yang ringkas dan terstruktur.\n' +
+  'Aturan:\n' +
+  '1. Maksimal 1400 karakter.\n' +
+  '2. Tulis daftar topik dan subtopik, satu per baris diawali "- ".\n' +
+  '3. Di bawah tiap topik, tambahkan poin kunci, definisi, atau rumus penting yang memang ADA di teks. Jangan mengarang materi baru.\n' +
+  '4. Pertahankan istilah dan angka persis seperti di teks sumber.\n' +
+  '5. Tanpa kalimat pembuka atau penutup, langsung outline-nya saja.\n' +
+  '6. Bahasa Indonesia santai dan jelas, format teks biasa.';
+
+const FILE_OUTLINE_SYSTEM_PROMPT_EN =
+  'You are GampangBot, a study assistant. Your task is to turn the text of a study material or exam blueprint file sent by the user into a compact, structured MATERIAL OUTLINE.\n' +
+  'Rules:\n' +
+  '1. Maximum 1400 characters.\n' +
+  '2. List topics and subtopics, one per line, prefixed with "- ".\n' +
+  '3. Under each topic, add key points, definitions, or important formulas that actually appear in the text. Do not invent new material.\n' +
+  '4. Keep terms and numbers exactly as in the source text.\n' +
+  '5. No opening or closing sentences, output the outline only.\n' +
+  '6. Clear, friendly English, plain text format.';
+
+function buildFileOutlineUserPrompt(rawText, caption, fileName, lang) {
+  const isEn = lang === 'en';
+  let prompt = isEn
+    ? `File name: ${fileName || 'document'}\n\nFile contents:\n${rawText.slice(0, 12000)}`
+    : `Nama file: ${fileName || 'dokumen'}\n\nIsi file:\n${rawText.slice(0, 12000)}`;
+  if (caption) {
+    prompt += isEn ? `\n\nNote from the user: ${caption}` : `\n\nCatatan dari user: ${caption}`;
+  }
+  return prompt;
+}
+
 function register(bot) {
   botInstance = bot;
   if (!bot) return;
@@ -456,6 +516,8 @@ function register(bot) {
       messageId: null,
       material: '',
       imageBase64: null,
+      fileText: null,
+      fileName: null,
       ownerUserId: null,
     });
     bot.sendMessage(
@@ -474,7 +536,7 @@ function register(bot) {
       return;
     }
     clearHistory(chatId);
-    setState(chatId, { state: 'IDLE', quiz: null, messageId: null, imageBase64: null, material: '', ownerUserId: null });
+    setState(chatId, { state: 'IDLE', quiz: null, messageId: null, imageBase64: null, material: '', fileText: null, fileName: null, ownerUserId: null });
     bot.sendMessage(
       chatId,
       t(lang, 'start'),
@@ -656,8 +718,9 @@ function register(bot) {
       typeof msg.document.mime_type === 'string' &&
       msg.document.mime_type.startsWith('image/');
     const isImage = isPhoto || isImageDoc;
+    const docFile = !isImage && msg.document ? msg.document : null;
 
-    if (!msg.text && !isImage) return;
+    if (!msg.text && !isImage && !docFile) return;
 
     // Check if an AI action is already actively computing for this user
     if (s.state === 'QUIZ_ACTIVE' || s.state === 'EXPLAIN_ACTIVE') {
@@ -675,7 +738,7 @@ function register(bot) {
           return;
         }
       }
-      if (isImage) {
+      if (isImage || docFile) {
         bot.sendMessage(chatId, t(lang, 'quiz_locked'));
         return;
       }
@@ -729,6 +792,8 @@ function register(bot) {
           messageId: null,
           material: cleanMaterial,
           imageBase64,
+          fileText: null,
+          fileName: null,
           ownerUserId: isGroupChat(msg.chat) ? userId : null,
         });
 
@@ -750,6 +815,11 @@ function register(bot) {
           }
         }
       }
+      return;
+    }
+
+    if (docFile) {
+      await handleDocumentMessage(msg, docFile);
       return;
     }
 
@@ -956,6 +1026,141 @@ function register(bot) {
       bot.sendMessage(chatId, t(lang, 'ai_busy')).catch(() => {});
     }
   });
+
+  // Document upload: extract the file's text on our side, then treat that
+  // text as study material. The AI models never see the raw file, so no
+  // multimodal file support is needed. Long files are distilled once into a
+  // compact topic outline (<=1500 chars) that the existing quiz and explain
+  // flows already know how to consume.
+  async function handleDocumentMessage(msg, doc) {
+    const chatId = msg.chat.id;
+    const userId = msg.from ? msg.from.id : chatId;
+    const lang = getUserLanguage(userId);
+
+    if (doc.file_size && doc.file_size > MAX_FILE_BYTES) {
+      bot.sendMessage(chatId, t(lang, 'file_too_large'));
+      return;
+    }
+
+    let format = detectFormat(doc.file_name, doc.mime_type);
+    let buffer = null;
+
+    // Last chance for files Telegram labels generically: download first and
+    // sniff the magic bytes before giving up on the format.
+    if (!format) {
+      try {
+        buffer = await downloadTelegramFileBuffer(bot, doc.file_id, MAX_FILE_BYTES);
+      } catch (err) {
+        console.error('Failed to download incoming document:', err.message);
+        bot.sendMessage(chatId, /too large/i.test(err.message) ? t(lang, 'file_too_large') : t(lang, 'file_failed'));
+        return;
+      }
+      format = sniffFormat(buffer);
+      if (!format) {
+        bot.sendMessage(chatId, t(lang, 'file_unsupported'));
+        return;
+      }
+    }
+
+    const reservation = tryReserveQuota(userId, 'image');
+    if (!reservation) {
+      bot.sendMessage(chatId, t(lang, 'quota_image_exhausted'));
+      return;
+    }
+    let reservationCommitted = false;
+
+    let pendingGroupOwnerId = null;
+    if (isGroupChat(msg.chat)) {
+      const pending = pendingGroupMaterialOwners.get(chatId);
+      pendingGroupOwnerId = userId;
+      if (pending) {
+        pending.count += 1;
+      } else {
+        pendingGroupMaterialOwners.set(chatId, { userId, count: 1 });
+      }
+    }
+
+    try {
+      bot.sendMessage(chatId, t(lang, 'file_processing')).catch(() => {});
+      if (!buffer) {
+        buffer = await downloadTelegramFileBuffer(bot, doc.file_id, MAX_FILE_BYTES);
+      }
+      const rawText = await extractText(buffer, format);
+
+      if (!rawText || rawText.replace(/\s/g, '').length < 20) {
+        releaseQuotaReservation(reservation);
+        bot.sendMessage(chatId, t(lang, 'file_no_text'));
+        return;
+      }
+
+      if (!commitQuotaReservation(reservation)) {
+        throw new Error('File quota reservation expired before processing completed');
+      }
+      reservationCommitted = true;
+
+      // Distill long files into a topic outline once, at upload time, so
+      // every later quiz/explain on this material stays fast and focused.
+      let material = rawText;
+      let outlined = false;
+      const caption = typeof msg.caption === 'string' ? msg.caption.trim().slice(0, 500) : '';
+      if (rawText.length > 1500) {
+        try {
+          const outline = await ask(
+            buildFileOutlineUserPrompt(rawText, caption, doc.file_name || '', lang),
+            lang === 'id' ? FILE_OUTLINE_SYSTEM_PROMPT_ID : FILE_OUTLINE_SYSTEM_PROMPT_EN,
+            { maxTokens: 800, timeoutMs: 60000, priority: isPriority(userId), temperature: 0.2 }
+          );
+          const cleanOutline = (outline || '').trim();
+          if (cleanOutline.length >= 40) {
+            material = cleanOutline.slice(0, 1500);
+            outlined = true;
+          } else {
+            material = rawText.slice(0, 1500);
+          }
+        } catch (outlineErr) {
+          console.warn('File outline distillation failed, falling back to raw text:', outlineErr.message);
+          material = rawText.slice(0, 1500);
+        }
+      } else if (caption) {
+        material = `${rawText}\n\n${lang === 'id' ? 'Catatan' : 'Note'}: ${caption}`.slice(0, 1500);
+      }
+
+      clearHistory(chatId);
+      setState(chatId, {
+        state: 'IDLE',
+        quiz: null,
+        messageId: null,
+        material,
+        imageBase64: null,
+        fileText: rawText,
+        fileName: doc.file_name || '',
+        ownerUserId: isGroupChat(msg.chat) ? userId : null,
+      });
+
+      let confirmText = t(lang, 'received_file', {
+        name: doc.file_name || 'file',
+        chars: rawText.length,
+      });
+      if (outlined) {
+        confirmText += `\n${t(lang, 'file_outline_note')}`;
+      }
+      bot.sendMessage(chatId, confirmText, { reply_markup: getChoiceKeyboard(lang) });
+    } catch (err) {
+      if (!reservationCommitted) {
+        releaseQuotaReservation(reservation);
+      }
+      console.error('Failed to process incoming document:', err.message);
+      bot.sendMessage(chatId, /too large/i.test(err.message || '') ? t(lang, 'file_too_large') : t(lang, 'file_failed'));
+    } finally {
+      if (pendingGroupOwnerId !== null) {
+        const pending = pendingGroupMaterialOwners.get(chatId);
+        if (pending && String(pending.userId) === String(pendingGroupOwnerId)) {
+          pending.count -= 1;
+          if (pending.count <= 0) pendingGroupMaterialOwners.delete(chatId);
+        }
+      }
+    }
+  }
 
   // Refuse quiz changes and provide a clue without leaking the answer
   const MAX_HINTS_PER_QUIZ = 2;
@@ -1278,6 +1483,7 @@ module.exports = {
   cleanupIdleUsers,
   IDLE_TTL_MS,
   downloadTelegramImageAsBase64,
+  downloadTelegramFileBuffer,
   sendSmart,
   splitIntoChunks,
   sendDirectMessage,
