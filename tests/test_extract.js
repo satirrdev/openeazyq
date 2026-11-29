@@ -266,7 +266,7 @@ async function runBotFlowTests() {
       const s = botModule.getState(chatId);
       assert.ok(s.material.includes('Fotosintesis'), 'session material must hold the extracted text');
       assert.ok(s.fileText.includes('Hukum Newton'), 'raw file text must be kept in session');
-      assert.strictEqual(store.getUserQuota(userId).image.used, 1, 'upload quota must be charged once');
+      assert.strictEqual(store.getUserQuota(userId).file.used, 1, 'upload quota must be charged once');
     });
 
     await test('PDF upload: works end to end through the same flow', async () => {
@@ -280,7 +280,7 @@ async function runBotFlowTests() {
       assert.ok(confirm, `expected received_file message, got: ${JSON.stringify(sentMessages.map((m) => m.text))}`);
       const s = botModule.getState(chatId);
       assert.ok(s.material.includes('Fotosintesis'));
-      assert.strictEqual(store.getUserQuota(userId).image.used, 1);
+      assert.strictEqual(store.getUserQuota(userId).file.used, 1);
     });
 
     await test('Unsupported file: polite refusal and no quota charged', async () => {
@@ -293,7 +293,7 @@ async function runBotFlowTests() {
       );
       const refusal = sentMessages.find((m) => m.text.includes('belum bisa gw baca'));
       assert.ok(refusal, `expected file_unsupported message, got: ${JSON.stringify(sentMessages.map((m) => m.text))}`);
-      assert.strictEqual(store.getUserQuota(userId).image.used, 0);
+      assert.strictEqual(store.getUserQuota(userId).file.used, 0);
     });
 
     await test('File without readable text: scanned-file guidance and quota released', async () => {
@@ -304,7 +304,7 @@ async function runBotFlowTests() {
       await dispatchMessage(docMsg(userId, chatId, 'f_tiny', 'catatan.txt', 'text/plain', Buffer.from('halo')));
       const guidance = sentMessages.find((m) => m.text.includes('nggak ada teks'));
       assert.ok(guidance, `expected file_no_text message, got: ${JSON.stringify(sentMessages.map((m) => m.text))}`);
-      assert.strictEqual(store.getUserQuota(userId).image.used, 0, 'quota must be released when no text is found');
+      assert.strictEqual(store.getUserQuota(userId).file.used, 0, 'quota must be released when no text is found');
     });
 
     await test('Long file: distillation falls back to a 1500-char material when AI is unavailable', async () => {

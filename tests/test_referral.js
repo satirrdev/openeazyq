@@ -99,6 +99,24 @@ async function runStoreTests() {
     assert.deepStrictEqual(store.applyReferral(NEW1, 880010), { ok: false, reason: 'already_referred' });
     assert.strictEqual(store.getReferralStats(880010).referralCount, 0);
   });
+
+  await test('referral rewards stop at the 10-invite cap', async () => {
+    const CAPPER = 880020;
+    store.getUser(CAPPER);
+    for (let i = 0; i < 10; i++) {
+      const friend = 880100 + i;
+      const result = store.applyReferral(friend, CAPPER);
+      assert.strictEqual(result.ok, true, `invite ${i + 1} must succeed`);
+      assert.strictEqual(result.referralCount, i + 1);
+    }
+    const premiumBefore = store.getUser(CAPPER).premiumUntil;
+    const eleventh = store.applyReferral(880200, CAPPER);
+    assert.deepStrictEqual(eleventh, { ok: false, reason: 'cap_reached' });
+    assert.strictEqual(store.getReferralStats(CAPPER).referralCount, 10, 'count must stay at the cap');
+    assert.strictEqual(store.getUser(CAPPER).premiumUntil, premiumBefore, 'no extra premium past the cap');
+    const days = (premiumBefore - Date.now()) / DAY_MS;
+    assert.ok(days > 29 && days <= 30.01, `10 invites must total about 30 premium days, got ${days}`);
+  });
 }
 
 function createMockBot() {

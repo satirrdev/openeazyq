@@ -800,6 +800,7 @@ function getDashboardHtml() {
                 <th>Quizzes (Used / Limit)</th>
                 <th>Explanations</th>
                 <th>Images</th>
+                <th>Files</th>
                 <th>Premium Expiry</th>
                 <th>Actions</th>
               </tr>
@@ -892,8 +893,12 @@ function getDashboardHtml() {
             <input type="text" id="limitExplain" required placeholder="e.g. 30 or unlimited">
           </div>
           <div class="field-group">
-            <label for="limitImage">Daily File & Image Upload Limit (Default: 5)</label>
+            <label for="limitImage">Daily Image Upload Limit (Default: 5)</label>
             <input type="text" id="limitImage" required placeholder="e.g. 10 or unlimited">
+          </div>
+          <div class="field-group">
+            <label for="limitFile">Daily File Upload Limit (Default: 5)</label>
+            <input type="text" id="limitFile" required placeholder="e.g. 10 or unlimited">
           </div>
           <button type="submit" class="btn btn-primary">Save Global Limits</button>
         </form>
@@ -1036,8 +1041,12 @@ function getDashboardHtml() {
           <input type="text" id="userLimitExplain" placeholder="Default global or unlimited">
         </div>
         <div class="field-group">
-          <label for="userLimitImage">File & Image Upload Daily Limit (Integer or 'unlimited')</label>
+          <label for="userLimitImage">Image Upload Daily Limit (Integer or 'unlimited')</label>
           <input type="text" id="userLimitImage" placeholder="Default global or unlimited">
+        </div>
+        <div class="field-group">
+          <label for="userLimitFile">File Upload Daily Limit (Integer or 'unlimited')</label>
+          <input type="text" id="userLimitFile" placeholder="Default global or unlimited">
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-danger btn-sm" onclick="handleResetUserLimitToDefault()">Reset to Global Default</button>
@@ -1289,6 +1298,7 @@ function getDashboardHtml() {
           '<td>' + u.quizCount + ' / ' + quizLimitStr + '</td>' +
           '<td>' + u.explainCount + ' / ' + (u.explainLimit === 'unlimited' ? '∞' : u.explainLimit) + '</td>' +
           '<td>' + u.imageCount + ' / ' + (u.imageLimit === 'unlimited' ? '∞' : u.imageLimit) + '</td>' +
+          '<td>' + (u.fileCount || 0) + ' / ' + (u.fileLimit === 'unlimited' ? '∞' : (u.fileLimit === undefined ? 5 : u.fileLimit)) + '</td>' +
           '<td><small>' + expiryStr + '</small></td>' +
           '<td><div class=\"flex-row\">' +
             '<button class=\"btn btn-secondary btn-sm\" data-user-id=\"' + escapeHtml(u.userId) + '\" onclick=\"openPremiumModal(this.dataset.userId)\">+ Days</button>' +
@@ -1308,6 +1318,7 @@ function getDashboardHtml() {
           document.getElementById('limitQuiz').value = data.quiz === 'unlimited' ? 'unlimited' : data.quiz;
           document.getElementById('limitExplain').value = data.explain === 'unlimited' ? 'unlimited' : data.explain;
           document.getElementById('limitImage').value = data.image === 'unlimited' ? 'unlimited' : data.image;
+          document.getElementById('limitFile').value = data.file === 'unlimited' ? 'unlimited' : (data.file === undefined ? 5 : data.file);
         }
       } catch (err) {
         showToast('Failed to load global limits', 'error');
@@ -1319,8 +1330,9 @@ function getDashboardHtml() {
       const q = document.getElementById('limitQuiz').value.trim();
       const ex = document.getElementById('limitExplain').value.trim();
       const img = document.getElementById('limitImage').value.trim();
+      const fil = document.getElementById('limitFile').value.trim();
       try {
-        const res = await fetch('/api/settings/limits', {\n          method: 'POST',\n          headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ quiz: q, explain: ex, image: img })\n        });
+        const res = await fetch('/api/settings/limits', {\n          method: 'POST',\n          headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ quiz: q, explain: ex, image: img, file: fil })\n        });
         const data = await res.json();
         if (res.ok) {
           showToast('Global daily quota limits updated successfully', 'success');
@@ -1692,6 +1704,7 @@ function getDashboardHtml() {
       document.getElementById('userLimitQuiz').value = c.quiz !== undefined ? (c.quiz === 'unlimited' ? 'unlimited' : c.quiz) : '';
       document.getElementById('userLimitExplain').value = c.explain !== undefined ? (c.explain === 'unlimited' ? 'unlimited' : c.explain) : '';
       document.getElementById('userLimitImage').value = c.image !== undefined ? (c.image === 'unlimited' ? 'unlimited' : c.image) : '';
+      document.getElementById('userLimitFile').value = c.file !== undefined ? (c.file === 'unlimited' ? 'unlimited' : c.file) : '';
       openModal('customLimitModal');
     }
 
@@ -1702,6 +1715,7 @@ function getDashboardHtml() {
         quiz: document.getElementById('userLimitQuiz').value.trim(),
         explain: document.getElementById('userLimitExplain').value.trim(),
         image: document.getElementById('userLimitImage').value.trim(),
+        file: document.getElementById('userLimitFile').value.trim(),
       };
       try {
         const res = await fetch('/api/users/' + userId + '/limits', {
@@ -2121,6 +2135,7 @@ async function handleApi(req, res, pathname) {
         quiz: limits.quiz === Infinity ? 'unlimited' : limits.quiz,
         explain: limits.explain === Infinity ? 'unlimited' : limits.explain,
         image: limits.image === Infinity ? 'unlimited' : limits.image,
+        file: limits.file === Infinity ? 'unlimited' : limits.file,
       });
     }
     if (req.method === 'POST') {
@@ -2131,6 +2146,7 @@ async function handleApi(req, res, pathname) {
           quiz: updated.quiz === Infinity ? 'unlimited' : updated.quiz,
           explain: updated.explain === Infinity ? 'unlimited' : updated.explain,
           image: updated.image === Infinity ? 'unlimited' : updated.image,
+          file: updated.file === Infinity ? 'unlimited' : updated.file,
         });
       } catch (err) {
         return sendJson(res, 400, { error: err.message });

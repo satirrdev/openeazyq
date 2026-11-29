@@ -40,7 +40,13 @@ const STRINGS = {
     quota_explain_exhausted:
       "Your Explanation limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
     quota_image_exhausted:
-      "Your File & Image upload limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
+      "Your image upload limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
+    quota_file_exhausted:
+      "Your file upload limit is reached! Want to upgrade for tomorrow's exam? Premium: 7 days Rp10,000, 30 days Rp29,000, 90 days Rp59,000. Contact owner @satirvx",
+    quota_image_exhausted_premium:
+      'Your Premium image upload limit (25 per day) is reached. It resets at 00:00 WIB!',
+    quota_file_exhausted_premium:
+      'Your Premium file upload limit (20 per day) is reached. It resets at 00:00 WIB!',
     ai_busy: 'AI server is currently busy. Please try resending your material shortly.',
     iduser_msg:
       'Your Telegram ID is:\n`{userId}`\n\nSend this ID to owner @satirvx to upgrade your account to Premium ⭐',
@@ -58,9 +64,9 @@ const STRINGS = {
       '😔 Sorry, this redeem code has reached its maximum usage limit and is fully claimed.',
     referral_msg:
       '🎁 *Invite Friends Program*\n\n' +
-      'Share the link below with your friends. For every NEW friend who joins GampangBot through your link, you get *{days} days of Premium FREE*, and the rewards keep stacking.\n\n' +
+      'Share the link below with your friends. For every NEW friend who joins GampangBot through your link, you get *{days} days of Premium FREE* for up to {max} friends, and the rewards keep stacking.\n\n' +
       'Your invite link:\n{link}\n\n' +
-      'Friends who joined through your link: *{count}*\n\n' +
+      'Friends who joined through your link: *{count} of max {max}*\n\n' +
       'Great to share in class groups or with friends preparing for exams!',
     referral_welcome:
       '🎉 You joined through a friend\'s invite link. They just received {days} days of Premium as a reward for inviting you. Happy studying!',
@@ -72,7 +78,7 @@ const STRINGS = {
       '🛒 *Katalog Premium GampangBot*\n\n' +
       '*Paket 7 Hari: Rp10.000*\n' +
       'Durasi: 7 hari\n' +
-      'Fitur: Quiz, Penjelasan, dan upload file & gambar tanpa batas\n' +
+      'Fitur: Quiz & Penjelasan tanpa batas, upload gambar maks 25/hari & file maks 20/hari\n' +
       'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
       '*Paket 30 Hari: Rp29.000*\n' +
       'Durasi: 30 hari\n' +
@@ -102,10 +108,11 @@ const STRINGS = {
     ceklimit_title: '📊 *Your Daily Quota Status*',
     ceklimit_quiz: '• Quiz: *{used}*',
     ceklimit_explain: '• Explanation: *{used}*',
-    ceklimit_image: '• File & Image Upload: *{used}*',
+    ceklimit_image: '• Image Upload: *{used}*',
+    ceklimit_file: '• File Upload: *{used}*',
     ceklimit_reset: 'Resets daily at 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
-    ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Quiz, Explanations, & Images)',
+    ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Quiz & Explanations, 25 images & 20 files/day)',
     ceklimit_status_priority: 'Status: ⭐ Premium Priority (priority queue & early access to new features)',
     ceklimit_expires: 'Active until: {date}',
     ceklimit_exhausted_suffix: ' (Exhausted)',
@@ -148,7 +155,13 @@ const STRINGS = {
     quota_explain_exhausted:
       'Limit Penjelasan kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
     quota_image_exhausted:
-      'Limit upload File & Gambar kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
+      'Limit upload gambar kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
+    quota_file_exhausted:
+      'Limit upload file kamu sudah habis! Mau upgrade limit untuk persiapan ujian besok? Premium 7 hari Rp10.000, 30 hari Rp29.000, 90 hari Rp59.000. Chat owner @satirvx',
+    quota_image_exhausted_premium:
+      'Limit upload gambar Premium kamu (25 per hari) sudah habis. Reset lagi jam 00:00 WIB ya!',
+    quota_file_exhausted_premium:
+      'Limit upload file Premium kamu (20 per hari) sudah habis. Reset lagi jam 00:00 WIB ya!',
     ai_busy: 'Server AI lagi sibuk nih, coba kirim ulang materi lu bentar lagi ya.',
     iduser_msg:
       'ID Telegram kamu adalah:\n`{userId}`\n\nKirimkan ID ini ke owner @satirvx untuk proses upgrade akun ke Premium ⭐',
@@ -166,9 +179,9 @@ const STRINGS = {
       '😔 Yah, kuota pemakaian kode redeem ini udah habis diklaim pengguna lain.',
     referral_msg:
       '🎁 *Program Undang Teman*\n\n' +
-      'Bagikan link di bawah ke temanmu. Setiap teman BARU yang gabung GampangBot lewat link kamu, kamu dapat *Premium {days} hari GRATIS*, dan hadiahnya ditumpuk terus.\n\n' +
+      'Bagikan link di bawah ke temanmu. Setiap teman BARU yang gabung GampangBot lewat link kamu, kamu dapat *Premium {days} hari GRATIS* (maksimal {max} teman), dan hadiahnya ditumpuk terus.\n\n' +
       'Link undangan kamu:\n{link}\n\n' +
-      'Teman yang sudah gabung lewat link kamu: *{count} orang*\n\n' +
+      'Teman yang sudah gabung lewat link kamu: *{count} dari maksimal {max} orang*\n\n' +
       'Cocok dibagikan ke grup kelas atau teman yang lagi persiapan ulangan!',
     referral_welcome:
       '🎉 Kamu gabung lewat link undangan temanmu. Dia baru saja dapat Premium {days} hari sebagai hadiah karena mengajak kamu. Selamat belajar!',
@@ -180,7 +193,7 @@ const STRINGS = {
       '🛒 *Katalog Premium GampangBot*\n\n' +
       '*Paket 7 Hari: Rp10.000*\n' +
       'Durasi: 7 hari\n' +
-      'Fitur: Quiz, Penjelasan, dan upload file & gambar tanpa batas\n' +
+      'Fitur: Quiz & Penjelasan tanpa batas, upload gambar maks 25/hari & file maks 20/hari\n' +
       'Cocok buat: coba dulu, atau pas minggu ulangan\n\n' +
       '*Paket 30 Hari: Rp29.000*\n' +
       'Durasi: 30 hari\n' +
@@ -210,10 +223,11 @@ const STRINGS = {
     ceklimit_title: '📊 *Status Kuota Harian Kamu*',
     ceklimit_quiz: '• Kuis: *{used}*',
     ceklimit_explain: '• Penjelasan: *{used}*',
-    ceklimit_image: '• Upload File & Gambar: *{used}*',
+    ceklimit_image: '• Upload Gambar: *{used}*',
+    ceklimit_file: '• Upload File: *{used}*',
     ceklimit_reset: 'Reset setiap 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
-    ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Kuis, Penjelasan, & Gambar)',
+    ceklimit_status_premium: 'Status: ⭐ Premium (Kuis & Penjelasan tanpa batas, 25 gambar & 20 file/hari)',
     ceklimit_status_priority: 'Status: ⭐ Premium Prioritas (antrean prioritas & coba fitur baru duluan)',
     ceklimit_expires: 'Aktif sampai: {date}',
     ceklimit_exhausted_suffix: ' (Habis)',

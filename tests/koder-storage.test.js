@@ -29,12 +29,12 @@ test('global quota defaults match the original contract and preserve unlimited v
   const project = createIsolatedProject();
   try {
     const store = require(path.join(project.root, 'store.js'));
-    assert.deepEqual(store.getGlobalLimits(), { quiz: 5, explain: 15, image: 5 });
+    assert.deepEqual(store.getGlobalLimits(), { quiz: 5, explain: 15, image: 5, file: 5 });
 
     for (const unlimited of [null, 'unlimited', 'infinity', Infinity, -1, '-1']) {
       assert.equal(store.setGlobalLimits({ quiz: unlimited }).quiz, Infinity);
     }
-    assert.deepEqual(store.getGlobalLimits(), { quiz: Infinity, explain: 15, image: 5 });
+    assert.deepEqual(store.getGlobalLimits(), { quiz: Infinity, explain: 15, image: 5, file: 5 });
   } finally {
     project.cleanup();
   }
@@ -54,7 +54,7 @@ test('changing the admin password preserves current global limits and unrelated 
     auth.changePassword('new-test-password');
 
     const after = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    assert.deepEqual(after.limits, { quiz: 23, explain: 17, image: 9 });
+    assert.deepEqual(after.limits, { quiz: 23, explain: 17, image: 9, file: 5 });
     assert.equal(after.operatorNote, 'keep-me');
     assert.equal(auth.verifyPassword('new-test-password'), true);
   } finally {

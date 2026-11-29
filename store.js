@@ -6,6 +6,10 @@ const { ensureSecureDirectory, pathExists, atomicWriteFile, readJsonFile } = req
 const DAILY_QUIZ_LIMIT = 5;
 const DAILY_EXPLAIN_LIMIT = 15;
 const DAILY_IMAGE_LIMIT = 5;
+const DAILY_FILE_LIMIT = 5;
+// Premium keeps unlimited quiz/explain, but uploads stay capped per day.
+const PREMIUM_IMAGE_LIMIT = 25;
+const PREMIUM_FILE_LIMIT = 20;
 const MS_PER_DAY = 86400000;
 const DATA_DIR = path.join(__dirname, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
@@ -15,6 +19,7 @@ let globalLimits = {
   quiz: DAILY_QUIZ_LIMIT,
   explain: DAILY_EXPLAIN_LIMIT,
   image: DAILY_IMAGE_LIMIT,
+  file: DAILY_FILE_LIMIT,
 };
 
 function loadLimitsFromConfig() {
@@ -32,6 +37,7 @@ function loadLimitsFromConfig() {
         quiz: parseStoredLimit(cfg.limits.quiz, DAILY_QUIZ_LIMIT, 'quiz'),
         explain: parseStoredLimit(cfg.limits.explain, DAILY_EXPLAIN_LIMIT, 'explain'),
         image: parseStoredLimit(cfg.limits.image, DAILY_IMAGE_LIMIT, 'image'),
+        file: parseStoredLimit(cfg.limits.file, DAILY_FILE_LIMIT, 'file'),
       };
     }
   }
@@ -85,6 +91,7 @@ function setGlobalLimits(limits) {
     quiz: limits.quiz !== undefined ? parseLimit(limits.quiz, DAILY_QUIZ_LIMIT) : globalLimits.quiz,
     explain: limits.explain !== undefined ? parseLimit(limits.explain, DAILY_EXPLAIN_LIMIT) : globalLimits.explain,
     image: limits.image !== undefined ? parseLimit(limits.image, DAILY_IMAGE_LIMIT) : globalLimits.image,
+    file: limits.file !== undefined ? parseLimit(limits.file, DAILY_FILE_LIMIT) : globalLimits.file,
   };
 
   cfg.limits = updatedLimits;
@@ -121,6 +128,15 @@ function getImageLimit(userId) {
   return parseLimit(globalLimits.image, DAILY_IMAGE_LIMIT);
 }
 
+function getFileLimit(userId) {
+  loadLimitsFromConfig();
+  const id = String(userId);
+  if (userId && users[id]?.customLimits?.file !== undefined) {
+    return parseLimit(users[id].customLimits.file, DAILY_FILE_LIMIT);
+  }
+  return parseLimit(globalLimits.file, DAILY_FILE_LIMIT);
+}
+
 function setUserLimits(userId, limits) {
   const user = getUser(userId);
   if (limits === null) {
@@ -151,6 +167,7 @@ function setUserLimits(userId, limits) {
   applyField('quiz', DAILY_QUIZ_LIMIT);
   applyField('explain', DAILY_EXPLAIN_LIMIT);
   applyField('image', DAILY_IMAGE_LIMIT);
+  applyField('file', DAILY_FILE_LIMIT);
 
   if (Object.keys(user.customLimits).length === 0) {
     delete user.customLimits;
@@ -221,6 +238,7 @@ function getUser(userId) {
       quizCount: 0,
       explainCount: 0,
       imageCount: 0,
+      fileCount: 0,
       lastQuizDate: todayWIB,
       premiumUntil: 0,
       priorityUntil: 0,
@@ -233,6 +251,7 @@ function getUser(userId) {
     users[id].quizCount = 0;
     users[id].explainCount = 0;
     users[id].imageCount = 0;
+    users[id].fileCount = 0;
     users[id].lastQuizDate = todayWIB;
     saveUsers();
   }
@@ -240,6 +259,7 @@ function getUser(userId) {
   // Defensive defaults for existing user records
   if (typeof users[id].explainCount !== 'number') users[id].explainCount = 0;
   if (typeof users[id].imageCount !== 'number') users[id].imageCount = 0;
+  if (typeof users[id].fileCount !== 'number') users[id].fileCount = 0;
   if (!users[id].language) users[id].language = 'en';
   if (users[id].referredBy === undefined) users[id].referredBy = null;
   if (typeof users[id].referralCount !== 'number') users[id].referralCount = 0;
@@ -250,12 +270,14 @@ function getUser(userId) {
 const pendingQuiz = new Map();
 const pendingExplain = new Map();
 const pendingImage = new Map();
+const pendingFile = new Map();
 const quotaReservations = new Map();
 
 function getPendingMap(type) {
   if (type === 'quiz') return pendingQuiz;
   if (type === 'explain') return pendingExplain;
   if (type === 'image') return pendingImage;
+  if (type === 'file') return pendingFile;
   throw new Error('Unknown quota type');
 }
 
@@ -295,9 +317,23 @@ function canExplain(userId) {
 function canUploadImage(userId) {
   const user = getUser(userId);
   const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
-  const limit = getImageLimit(userId);
   const inFlight = pendingImage.get(String(userId)) || 0;
-  return isPremium || limit === Infinity || (user.imageCount + inFlight) < limit;
+  if (isPremium) {
+    return (user.imageCount + inFlight) < PREMIUM_IMAGE_LIMIT;
+  }
+  const limit = getImageLimit(userId);
+  return limit === Infinity || (user.imageCount + inFlight) < limit;
+}
+
+function canUploadFile(userId) {
+  const user = getUser(userId);
+  const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
+  const inFlight = pendingFile.get(String(userId)) || 0;
+  if (isPremium) {
+    return (user.fileCount + inFlight) < PREMIUM_FILE_LIMIT;
+  }
+  const limit = getFileLimit(userId);
+  return limit === Infinity || (user.fileCount + inFlight) < limit;
 }
 
 function tryReserveQuota(userId, type = 'quiz') {
@@ -307,6 +343,8 @@ function tryReserveQuota(userId, type = 'quiz') {
       ? canExplain(userId)
       : type === 'image'
       ? canUploadImage(userId)
+      : type === 'file'
+      ? canUploadFile(userId)
       : false;
   if (!allowed) return null;
   const token = crypto.randomBytes(32).toString('hex');
@@ -334,7 +372,9 @@ function commitQuotaReservation(token) {
     ? 'quizCount'
     : reservation.type === 'explain'
       ? 'explainCount'
-      : 'imageCount';
+      : reservation.type === 'file'
+        ? 'fileCount'
+        : 'imageCount';
   const previousCount = user[field];
   user[field] = (Number.isFinite(previousCount) ? previousCount : 0) + 1;
   user.lastQuizDate = getTodayWIB();
@@ -386,6 +426,15 @@ function recordImageUsage(userId) {
   releaseQuota(userId, 'image');
   const user = getUser(userId);
   user.imageCount += 1;
+  user.lastQuizDate = getTodayWIB();
+  saveUsers();
+  return user;
+}
+
+function recordFileUsage(userId) {
+  releaseQuota(userId, 'file');
+  const user = getUser(userId);
+  user.fileCount += 1;
   user.lastQuizDate = getTodayWIB();
   saveUsers();
   return user;
@@ -596,6 +645,7 @@ function redeemCode(userId, code) {
 // premium. One reward per invited user, no self-referrals, and the inviter
 // must already have a user record.
 const REFERRAL_REWARD_DAYS = 3;
+const REFERRAL_MAX_INVITES = 10;
 
 function hasUser(userId) {
   syncUsersFromDisk();
@@ -619,11 +669,16 @@ function applyReferral(newUserId, referrerId) {
     return { ok: false, reason: 'already_referred' };
   }
 
-  const referrer = getUser(refId);
+  const referrerRecord = getUser(refId);
+  const currentCount =
+    typeof referrerRecord.referralCount === 'number' ? referrerRecord.referralCount : 0;
+  if (currentCount >= REFERRAL_MAX_INVITES) {
+    return { ok: false, reason: 'cap_reached' };
+  }
+
   newUser.referredBy = refId;
   newUser.referredAt = Date.now();
-  referrer.referralCount =
-    (typeof referrer.referralCount === 'number' ? referrer.referralCount : 0) + 1;
+  referrerRecord.referralCount = currentCount + 1;
 
   // addPremiumDays saves the whole users map, persisting the fields above.
   const updated = addPremiumDays(refId, REFERRAL_REWARD_DAYS);
@@ -631,7 +686,7 @@ function applyReferral(newUserId, referrerId) {
     ok: true,
     rewardDays: REFERRAL_REWARD_DAYS,
     premiumUntil: updated.premiumUntil,
-    referralCount: referrer.referralCount,
+    referralCount: referrerRecord.referralCount,
   };
 }
 
@@ -653,10 +708,13 @@ function resetUserQuota(userId, type = 'all') {
     user.explainCount = 0;
   } else if (targetType === 'image') {
     user.imageCount = 0;
+  } else if (targetType === 'file') {
+    user.fileCount = 0;
   } else {
     user.quizCount = 0;
     user.explainCount = 0;
     user.imageCount = 0;
+    user.fileCount = 0;
   }
 
   user.lastQuizDate = getTodayWIB();
@@ -688,13 +746,15 @@ function getAllUsers() {
 
     const quizLimit = getQuizLimit(id);
     const explainLimit = getExplainLimit(id);
-    const imageLimit = getImageLimit(id);
+    const imageLimit = isPremium ? PREMIUM_IMAGE_LIMIT : getImageLimit(id);
+    const fileLimit = isPremium ? PREMIUM_FILE_LIMIT : getFileLimit(id);
 
     return {
       userId: id,
       quizCount: user.quizCount,
       explainCount: user.explainCount,
       imageCount: user.imageCount,
+      fileCount: typeof user.fileCount === 'number' ? user.fileCount : 0,
       lastQuizDate: user.lastQuizDate,
       premiumUntil: user.premiumUntil,
       isPremium,
@@ -703,6 +763,7 @@ function getAllUsers() {
       quizLimit: quizLimit === Infinity ? 'unlimited' : quizLimit,
       explainLimit: explainLimit === Infinity ? 'unlimited' : explainLimit,
       imageLimit: imageLimit === Infinity ? 'unlimited' : imageLimit,
+      fileLimit: fileLimit === Infinity ? 'unlimited' : fileLimit,
     };
   });
 }
@@ -712,11 +773,16 @@ function getUserQuota(userId) {
   const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
   const quizLimit = getQuizLimit(userId);
   const explainLimit = getExplainLimit(userId);
-  const imageLimit = getImageLimit(userId);
+  // Uploads stay capped for everyone: free users use the configured limits,
+  // premium users get the higher premium caps instead of unlimited uploads.
+  const imageLimit = isPremium ? PREMIUM_IMAGE_LIMIT : getImageLimit(userId);
+  const fileLimit = isPremium ? PREMIUM_FILE_LIMIT : getFileLimit(userId);
+  const fileCount = typeof user.fileCount === 'number' ? user.fileCount : 0;
 
   const remainingQuiz = isPremium || quizLimit === Infinity ? Infinity : Math.max(0, quizLimit - user.quizCount);
   const remainingExplain = isPremium || explainLimit === Infinity ? Infinity : Math.max(0, explainLimit - user.explainCount);
-  const remainingImage = isPremium || imageLimit === Infinity ? Infinity : Math.max(0, imageLimit - user.imageCount);
+  const remainingImage = imageLimit === Infinity ? Infinity : Math.max(0, imageLimit - user.imageCount);
+  const remainingFile = fileLimit === Infinity ? Infinity : Math.max(0, fileLimit - fileCount);
   return {
     isPremium,
     isPriority: typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now(),
@@ -739,6 +805,11 @@ function getUserQuota(userId) {
       total: imageLimit === Infinity ? Infinity : imageLimit,
       remaining: remainingImage,
     },
+    file: {
+      used: fileCount,
+      total: fileLimit === Infinity ? Infinity : fileLimit,
+      remaining: remainingFile,
+    },
   };
 }
 
@@ -746,17 +817,22 @@ module.exports = {
   DAILY_QUIZ_LIMIT,
   DAILY_EXPLAIN_LIMIT,
   DAILY_IMAGE_LIMIT,
+  DAILY_FILE_LIMIT,
+  PREMIUM_IMAGE_LIMIT,
+  PREMIUM_FILE_LIMIT,
   getGlobalLimits,
   setGlobalLimits,
   setUserLimits,
   getQuizLimit,
   getExplainLimit,
   getImageLimit,
+  getFileLimit,
   getTodayWIB,
   getUser,
   canTakeQuiz,
   canExplain,
   canUploadImage,
+  canUploadFile,
   tryReserveQuota,
   commitQuotaReservation,
   releaseQuotaReservation,
@@ -765,6 +841,7 @@ module.exports = {
   recordQuizUsage,
   recordExplainUsage,
   recordImageUsage,
+  recordFileUsage,
   upgradeUser,
   addPremiumDays,
   revokePremium,
@@ -773,6 +850,7 @@ module.exports = {
   deleteRedeemCode,
   redeemCode,
   REFERRAL_REWARD_DAYS,
+  REFERRAL_MAX_INVITES,
   hasUser,
   applyReferral,
   getReferralStats,

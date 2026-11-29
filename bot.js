@@ -10,6 +10,7 @@ const {
   upgradeUser,
   redeemCode,
   REFERRAL_REWARD_DAYS,
+  REFERRAL_MAX_INVITES,
   hasUser,
   applyReferral,
   getReferralStats,
@@ -591,12 +592,17 @@ function register(bot) {
       const expiryDate = new Date(quota.premiumUntil).toLocaleString(lang === 'id' ? 'id-ID' : 'en-US', {
         timeZone: 'Asia/Jakarta',
       });
+      const premiumImageDisplay = quota.image ? `${quota.image.remaining}/${quota.image.total}` : '25/25';
+      const premiumFileDisplay = quota.file ? `${quota.file.remaining}/${quota.file.total}` : '20/20';
       await sendSmart(
         bot,
         msg.chat.id,
         `${t(lang, 'ceklimit_title')}\n\n` +
         `${t(lang, quota.isPriority ? 'ceklimit_status_priority' : 'ceklimit_status_premium')}\n` +
-        `${t(lang, 'ceklimit_expires', { date: expiryDate })} WIB\n\n` +
+        `${t(lang, 'ceklimit_expires', { date: expiryDate })} WIB\n` +
+        `${t(lang, 'ceklimit_image', { used: premiumImageDisplay })}\n` +
+        `${t(lang, 'ceklimit_file', { used: premiumFileDisplay })}\n` +
+        `${t(lang, 'ceklimit_reset')}\n\n` +
         `${lang === 'id' ? 'Gaskeun latihan sepuasnya tanpa batas harian! 🚀' : 'Enjoy unlimited practice without daily limits! 🚀'}`
       );
       return;
@@ -608,17 +614,21 @@ function register(bot) {
     const explainTotal = quota.explain ? quota.explain.total : 15;
     const imageRemaining = quota.image ? quota.image.remaining : 5;
     const imageTotal = quota.image ? quota.image.total : 5;
+    const fileRemaining = quota.file ? quota.file.remaining : 5;
+    const fileTotal = quota.file ? quota.file.total : 5;
 
     const exhaustedSuffix = t(lang, 'ceklimit_exhausted_suffix');
     const quizDisplay = quizRemaining === 0 ? `0/${quizTotal}${exhaustedSuffix}` : `${quizRemaining}/${quizTotal}`;
     const explainDisplay = explainRemaining === 0 ? `0/${explainTotal}${exhaustedSuffix}` : `${explainRemaining}/${explainTotal}`;
     const imageDisplay = imageRemaining === 0 ? `0/${imageTotal}${exhaustedSuffix}` : `${imageRemaining}/${imageTotal}`;
+    const fileDisplay = fileRemaining === 0 ? `0/${fileTotal}${exhaustedSuffix}` : `${fileRemaining}/${fileTotal}`;
 
     let text = `${t(lang, 'ceklimit_title')}\n\n` +
       `${t(lang, 'ceklimit_status_free')}\n` +
       `${t(lang, 'ceklimit_quiz', { used: quizDisplay, limit: quizTotal })}\n` +
       `${t(lang, 'ceklimit_explain', { used: explainDisplay, limit: explainTotal })}\n` +
       `${t(lang, 'ceklimit_image', { used: imageDisplay, limit: imageTotal })}\n` +
+      `${t(lang, 'ceklimit_file', { used: fileDisplay, limit: fileTotal })}\n` +
       `${t(lang, 'ceklimit_reset')}\n\n`;
 
     if (quizRemaining === 0) {
@@ -685,7 +695,7 @@ function register(bot) {
     const link = `https://t.me/gampanginbot?start=ref_${userId}`;
     bot.sendMessage(
       msg.chat.id,
-      t(lang, 'referral_msg', { link, count: stats.referralCount, days: REFERRAL_REWARD_DAYS }),
+      t(lang, 'referral_msg', { link, count: stats.referralCount, days: REFERRAL_REWARD_DAYS, max: REFERRAL_MAX_INVITES }),
       { parse_mode: 'Markdown' }
     );
   });
@@ -809,7 +819,7 @@ function register(bot) {
       if (!imageReservation) {
         bot.sendMessage(
           chatId,
-          t(lang, 'quota_image_exhausted')
+          t(lang, getUserQuota(userId).isPremium ? 'quota_image_exhausted_premium' : 'quota_image_exhausted')
         );
         return;
       }
@@ -1112,9 +1122,12 @@ function register(bot) {
       }
     }
 
-    const reservation = tryReserveQuota(userId, 'image');
+    const reservation = tryReserveQuota(userId, 'file');
     if (!reservation) {
-      bot.sendMessage(chatId, t(lang, 'quota_image_exhausted'));
+      bot.sendMessage(
+        chatId,
+        t(lang, getUserQuota(userId).isPremium ? 'quota_file_exhausted_premium' : 'quota_file_exhausted')
+      );
       return;
     }
     let reservationCommitted = false;

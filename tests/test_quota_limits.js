@@ -1097,8 +1097,8 @@ function registerAllSuites() {
 
       assert.strictEqual(sentMessages.length, 1);
       assert.ok(
-        sentMessages[0].text.includes('Limit upload File & Gambar kamu sudah habis!') ||
-        sentMessages[0].text.includes('Your File & Image upload limit is reached!')
+        sentMessages[0].text.includes('Limit upload gambar kamu sudah habis!') ||
+        sentMessages[0].text.includes('Your image upload limit is reached!')
       );
     });
 
@@ -1145,6 +1145,7 @@ function registerAllSuites() {
         quiz: { used: 0, total: 5, remaining: 5 },
         explain: { used: 0, total: 15, remaining: 15 },
         image: { used: 0, total: 5, remaining: 5 },
+        file: { used: 0, total: 5, remaining: 5 },
       });
 
       const partialUserId = 'user_quota_part_' + Date.now();
@@ -1161,6 +1162,7 @@ function registerAllSuites() {
         quiz: { used: 2, total: 5, remaining: 3 },
         explain: { used: 0, total: 15, remaining: 15 },
         image: { used: 0, total: 5, remaining: 5 },
+        file: { used: 0, total: 5, remaining: 5 },
       });
 
       const exhaustedUserId = 'user_quota_exh_' + Date.now();
@@ -1178,6 +1180,7 @@ function registerAllSuites() {
         quiz: { used: 5, total: 5, remaining: 0 },
         explain: { used: 0, total: 15, remaining: 15 },
         image: { used: 0, total: 5, remaining: 5 },
+        file: { used: 0, total: 5, remaining: 5 },
       });
 
       const premiumUserId = 'user_quota_prem_' + Date.now();
@@ -1191,7 +1194,10 @@ function registerAllSuites() {
       assert.strictEqual(quotaPrem.remaining, Infinity);
       assert.strictEqual(quotaPrem.quiz.remaining, Infinity);
       assert.strictEqual(quotaPrem.explain.remaining, Infinity);
-      assert.strictEqual(quotaPrem.image.remaining, Infinity);
+      assert.strictEqual(quotaPrem.image.total, 25);
+      assert.strictEqual(quotaPrem.image.remaining, 25);
+      assert.strictEqual(quotaPrem.file.total, 20);
+      assert.strictEqual(quotaPrem.file.remaining, 20);
     });
 
     test('7.2 bot.setMyCommands is called on register(bot) with start, quiz, reset, language, ceklimit, iduser, redeem, catalog, and referral', () => {
@@ -1309,8 +1315,8 @@ function registerAllSuites() {
       const msg = sentMessages[0];
       assert.strictEqual(msg.chatId, chatId);
       assert.ok(
-        msg.text.includes('⭐ Premium (Unlimited Kuis, Penjelasan, & Gambar)') ||
-        msg.text.includes('⭐ Premium (Unlimited Quiz, Explanations, & Images)'),
+        msg.text.includes('⭐ Premium (Kuis & Penjelasan tanpa batas, 25 gambar & 20 file/hari)') ||
+        msg.text.includes('⭐ Premium (Unlimited Quiz & Explanations, 25 images & 20 files/day)'),
         `Expected premium status label, got: ${msg.text}`
       );
       assert.ok(msg.text.includes('WIB'), `Expected WIB timezone indicator, got: ${msg.text}`);
