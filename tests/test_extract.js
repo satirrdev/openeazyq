@@ -21,6 +21,8 @@ const {
   stripRtf,
   extractText,
   MAX_TEXT_CHARS,
+  MAX_CONCURRENT_EXTRACTS,
+  getExtractStats,
 } = require('../extract');
 
 const FIXTURES_DIR = path.join(__dirname, 'fixtures');
@@ -145,6 +147,30 @@ async function runExtractionTests() {
   await test('extractText rejects unsupported formats and empty buffers', async () => {
     await assert.rejects(() => extractText(Buffer.from('hello'), 'zip'));
     await assert.rejects(() => extractText(Buffer.alloc(0), 'txt'));
+  });
+
+  await test('extractText never parses more than 3 files at once and queues the rest', async () => {
+    const buffer = fs.readFileSync(path.join(FIXTURES_DIR, 'kisi.pdf'));
+    const total = 12;
+    // Launching is synchronous up to the first await inside extractText, so
+    // right after this loop the semaphore state is fully deterministic.
+    const jobs = [];
+    for (let i = 0; i < total; i++) {
+      jobs.push(extractText(buffer, 'pdf'));
+    }
+    const during = getExtractStats();
+    assert.strictEqual(during.active, MAX_CONCURRENT_EXTRACTS, 'active parses must be capped');
+    assert.strictEqual(
+      during.waiting,
+      total - MAX_CONCURRENT_EXTRACTS,
+      'the remaining parses must wait in the queue'
+    );
+    const texts = await Promise.all(jobs);
+    for (const text of texts) {
+      assert.ok(text.includes('Fotosintesis'), 'every queued parse must still succeed');
+    }
+    const after = getExtractStats();
+    assert.deepStrictEqual(after, { active: 0, waiting: 0 }, 'queue must drain completely');
   });
 }
 

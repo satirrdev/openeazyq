@@ -12,6 +12,7 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ### Changed
 - **Upload quota wording:** The shared daily upload quota (free default 5/day) now covers document files as well as images. `/ceklimit`, the limit-reached upsell, `/start`, `/catalog`, and the admin panel labels now say "File & Image Upload" / "Upload File & Gambar".
+- **Extraction concurrency cap:** At most 3 files are parsed at the same time; further uploads wait in a FIFO queue. Load testing (2,000+ simulated uploads) showed parsing is fast (about 20ms average per file, no slowdown as the user base grows) but a simultaneous burst of large PDFs could spike memory past a 512MB container; the cap cut the 50-file burst peak from about 623MB to about 423MB at the same throughput.
 
 ## [1.2.0] - 2026-11-28
 

@@ -389,10 +389,49 @@ function stripRtf(rtf) {
   return out;
 }
 
+// Extraction is CPU- and memory-hungry (a single PDF parse spins up the
+// pdf.js worker and its font caches), so at most 3 files are parsed at the
+// same time. Further uploads wait in a FIFO queue instead of piling onto
+// the RAM all at once; the per-user upload quota still applies before this.
+const MAX_CONCURRENT_EXTRACTS = 3;
+let activeExtracts = 0;
+const extractWaiters = [];
+
+function acquireExtractSlot() {
+  if (activeExtracts < MAX_CONCURRENT_EXTRACTS) {
+    activeExtracts++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => extractWaiters.push(resolve));
+}
+
+function releaseExtractSlot() {
+  const next = extractWaiters.shift();
+  if (next) {
+    // Hand the slot straight to the oldest waiter; the count stays the same.
+    next();
+  } else {
+    activeExtracts--;
+  }
+}
+
+function getExtractStats() {
+  return { active: activeExtracts, waiting: extractWaiters.length };
+}
+
 async function extractText(buffer, format) {
   if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new Error('Empty file buffer');
   }
+  await acquireExtractSlot();
+  try {
+    return await parseToText(buffer, format);
+  } finally {
+    releaseExtractSlot();
+  }
+}
+
+async function parseToText(buffer, format) {
   let raw = '';
   switch (format) {
     case 'pdf':
@@ -441,6 +480,8 @@ async function extractText(buffer, format) {
 
 module.exports = {
   MAX_TEXT_CHARS,
+  MAX_CONCURRENT_EXTRACTS,
+  getExtractStats,
   SUPPORTED_FORMATS: Object.keys(EXT_TO_FORMAT).map((ext) => ext.slice(1)),
   detectFormat,
   sniffFormat,
