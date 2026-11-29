@@ -225,6 +225,8 @@ function getUser(userId) {
       premiumUntil: 0,
       priorityUntil: 0,
       language: 'en',
+      referredBy: null,
+      referralCount: 0,
     };
     saveUsers();
   } else if (users[id].lastQuizDate !== todayWIB) {
@@ -239,6 +241,8 @@ function getUser(userId) {
   if (typeof users[id].explainCount !== 'number') users[id].explainCount = 0;
   if (typeof users[id].imageCount !== 'number') users[id].imageCount = 0;
   if (!users[id].language) users[id].language = 'en';
+  if (users[id].referredBy === undefined) users[id].referredBy = null;
+  if (typeof users[id].referralCount !== 'number') users[id].referralCount = 0;
 
   return users[id];
 }
@@ -586,6 +590,59 @@ function redeemCode(userId, code) {
   return { ok: true, rewardDays: entry.rewardDays, premiumUntil: user.premiumUntil };
 }
 
+// ---------------- REFERRALS ----------------
+// A brand-new user who first opens the bot through someone's referral link
+// (t.me/<bot>?start=ref_<userId>) earns the inviter REFERRAL_REWARD_DAYS of
+// premium. One reward per invited user, no self-referrals, and the inviter
+// must already have a user record.
+const REFERRAL_REWARD_DAYS = 3;
+
+function hasUser(userId) {
+  syncUsersFromDisk();
+  if (userId === null || userId === undefined || String(userId) === '') return false;
+  return Object.prototype.hasOwnProperty.call(users, String(userId));
+}
+
+function applyReferral(newUserId, referrerId) {
+  const newId = String(newUserId);
+  const refId = String(referrerId);
+
+  if (!newId || !refId || newId === refId) {
+    return { ok: false, reason: 'self' };
+  }
+  if (!hasUser(refId)) {
+    return { ok: false, reason: 'referrer_not_found' };
+  }
+
+  const newUser = getUser(newId);
+  if (newUser.referredBy) {
+    return { ok: false, reason: 'already_referred' };
+  }
+
+  const referrer = getUser(refId);
+  newUser.referredBy = refId;
+  newUser.referredAt = Date.now();
+  referrer.referralCount =
+    (typeof referrer.referralCount === 'number' ? referrer.referralCount : 0) + 1;
+
+  // addPremiumDays saves the whole users map, persisting the fields above.
+  const updated = addPremiumDays(refId, REFERRAL_REWARD_DAYS);
+  return {
+    ok: true,
+    rewardDays: REFERRAL_REWARD_DAYS,
+    premiumUntil: updated.premiumUntil,
+    referralCount: referrer.referralCount,
+  };
+}
+
+function getReferralStats(userId) {
+  const user = getUser(userId);
+  return {
+    referralCount: typeof user.referralCount === 'number' ? user.referralCount : 0,
+    referredBy: user.referredBy || null,
+  };
+}
+
 function resetUserQuota(userId, type = 'all') {
   const user = getUser(userId);
   const targetType = String(type || 'all').toLowerCase();
@@ -715,6 +772,10 @@ module.exports = {
   listRedeemCodes,
   deleteRedeemCode,
   redeemCode,
+  REFERRAL_REWARD_DAYS,
+  hasUser,
+  applyReferral,
+  getReferralStats,
   resetUserQuota,
   deleteUser,
   getAllUsers,

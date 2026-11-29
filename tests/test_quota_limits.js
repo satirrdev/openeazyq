@@ -1194,7 +1194,7 @@ function registerAllSuites() {
       assert.strictEqual(quotaPrem.image.remaining, Infinity);
     });
 
-    test('7.2 bot.setMyCommands is called on register(bot) with start, quiz, reset, language, ceklimit, iduser, redeem, and catalog', () => {
+    test('7.2 bot.setMyCommands is called on register(bot) with start, quiz, reset, language, ceklimit, iduser, redeem, catalog, and referral', () => {
       const { commandsCalls } = createMockBot();
       assert.strictEqual(commandsCalls.length, 1);
       assert.deepStrictEqual(
@@ -1208,6 +1208,7 @@ function registerAllSuites() {
           { command: 'iduser', description: 'Lihat ID Telegram untuk upgrade' },
           { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
           { command: 'catalog', description: 'Lihat katalog harga Premium' },
+          { command: 'referral', description: 'Undang teman & dapat Premium gratis 3 hari' },
         ]
       );
     });

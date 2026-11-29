@@ -16,7 +16,8 @@ const STRINGS = {
       '/language - Change bot language\n' +
       '/ceklimit - Check your daily quota status\n' +
       '/iduser - View your Telegram ID for premium upgrade\n' +
-      '/catalog - View the Premium price catalog',
+      '/catalog - View the Premium price catalog\n' +
+      '/referral - Invite friends, earn 3 days of Premium per friend',
     received_material: 'Got your material! 📥\nWhat would you like me to do?',
     received_image: 'Got your image! 📸\nWhat would you like me to do?',
     file_processing: 'On it, reading your file first... ⏳',
@@ -55,6 +56,18 @@ const STRINGS = {
       '⚠️ You have already redeemed this code before. Each code can only be claimed once per account!',
     redeem_exhausted:
       '😔 Sorry, this redeem code has reached its maximum usage limit and is fully claimed.',
+    referral_msg:
+      '🎁 *Invite Friends Program*\n\n' +
+      'Share the link below with your friends. For every NEW friend who joins GampangBot through your link, you get *{days} days of Premium FREE*, and the rewards keep stacking.\n\n' +
+      'Your invite link:\n{link}\n\n' +
+      'Friends who joined through your link: *{count}*\n\n' +
+      'Great to share in class groups or with friends preparing for exams!',
+    referral_welcome:
+      '🎉 You joined through a friend\'s invite link. They just received {days} days of Premium as a reward for inviting you. Happy studying!',
+    referral_reward:
+      '🎁 Your friend just joined GampangBot through your invite link!\n' +
+      'You received *+{days} days of Premium* (total friends invited: {count}).\n' +
+      'Your Premium is now active until: {date} WIB',
     catalog_msg:
       '🛒 *Katalog Premium GampangBot*\n\n' +
       '*Paket 7 Hari: Rp10.000*\n' +
@@ -111,7 +124,8 @@ const STRINGS = {
       '/language - Ganti bahasa bot\n' +
       '/ceklimit - Cek sisa kuota harian kamu\n' +
       '/iduser - Lihat ID Telegram untuk upgrade premium\n' +
-      '/catalog - Lihat katalog harga Premium',
+      '/catalog - Lihat katalog harga Premium\n' +
+      '/referral - Undang teman, dapat Premium 3 hari per teman',
     received_material: 'Oke, dapet materinya! 📥\nMau gw apain nih?',
     received_image: 'Oke, dapet gambarnya! 📸\nMau gw apain nih?',
     file_processing: 'Siap, lagi gw baca filenya dulu... ⏳',
@@ -150,6 +164,18 @@ const STRINGS = {
       '⚠️ Kode ini udah pernah kamu tukar sebelumnya. Satu kode cuma bisa diklaim sekali per akun!',
     redeem_exhausted:
       '😔 Yah, kuota pemakaian kode redeem ini udah habis diklaim pengguna lain.',
+    referral_msg:
+      '🎁 *Program Undang Teman*\n\n' +
+      'Bagikan link di bawah ke temanmu. Setiap teman BARU yang gabung GampangBot lewat link kamu, kamu dapat *Premium {days} hari GRATIS*, dan hadiahnya ditumpuk terus.\n\n' +
+      'Link undangan kamu:\n{link}\n\n' +
+      'Teman yang sudah gabung lewat link kamu: *{count} orang*\n\n' +
+      'Cocok dibagikan ke grup kelas atau teman yang lagi persiapan ulangan!',
+    referral_welcome:
+      '🎉 Kamu gabung lewat link undangan temanmu. Dia baru saja dapat Premium {days} hari sebagai hadiah karena mengajak kamu. Selamat belajar!',
+    referral_reward:
+      '🎁 Temanmu baru saja gabung GampangBot lewat link undanganmu!\n' +
+      'Kamu dapat *Premium +{days} hari* (total teman yang kamu ajak: {count}).\n' +
+      'Premium kamu sekarang aktif sampai: {date} WIB',
     catalog_msg:
       '🛒 *Katalog Premium GampangBot*\n\n' +
       '*Paket 7 Hari: Rp10.000*\n' +

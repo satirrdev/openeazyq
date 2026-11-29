@@ -9,6 +9,10 @@ const {
   releaseQuotaReservation,
   upgradeUser,
   redeemCode,
+  REFERRAL_REWARD_DAYS,
+  hasUser,
+  applyReferral,
+  getReferralStats,
   getUserQuota,
   isPriority,
   getAllUsers,
@@ -341,6 +345,7 @@ function register(bot) {
     { command: 'iduser', description: 'Lihat ID Telegram untuk upgrade' },
     { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
     { command: 'catalog', description: 'Lihat katalog harga Premium' },
+    { command: 'referral', description: 'Undang teman & dapat Premium gratis 3 hari' },
   ];
   if (typeof bot.setMyCommands === 'function') {
     bot.setMyCommands(BOT_COMMANDS).catch((err) => {
@@ -526,9 +531,13 @@ function register(bot) {
     );
   });
 
-  bot.onText(/\/start/, (msg) => {
+  bot.onText(/\/start/, async (msg) => {
     const chatId = msg.chat.id;
     const userId = msg.from ? msg.from.id : chatId;
+    // Referral deep links (t.me/gampanginbot?start=ref_<userId>) only count
+    // for brand-new users, so this check must run before anything below
+    // creates the user's record.
+    const isBrandNewUser = !hasUser(userId);
     const lang = getUserLanguage(userId);
     const s = getState(chatId);
     if (!canAccessGroupSession(msg.chat, s, userId)) {
@@ -542,6 +551,35 @@ function register(bot) {
       t(lang, 'start'),
       { parse_mode: 'Markdown' }
     );
+
+    if (isBrandNewUser && msg.chat && msg.chat.type === 'private') {
+      const refMatch = /^\/start(?:@\w+)?\s+ref_(\d+)\s*$/.exec(msg.text || '');
+      if (refMatch) {
+        try {
+          const result = applyReferral(userId, refMatch[1]);
+          if (result.ok) {
+            await bot.sendMessage(chatId, t(lang, 'referral_welcome', { days: result.rewardDays }));
+            const referrerLang = getUserLanguage(refMatch[1]);
+            const expiryDate = new Date(result.premiumUntil).toLocaleString(
+              referrerLang === 'id' ? 'id-ID' : 'en-US',
+              { timeZone: 'Asia/Jakarta' }
+            );
+            await bot.sendMessage(
+              refMatch[1],
+              t(referrerLang, 'referral_reward', {
+                days: result.rewardDays,
+                count: result.referralCount,
+                date: expiryDate,
+              }),
+              { parse_mode: 'Markdown' }
+            );
+          }
+        } catch (err) {
+          // A failed referral notification must never break /start.
+          console.error('Referral processing failed:', err.message);
+        }
+      }
+    }
   });
 
   bot.onText(/\/ceklimit/, async (msg) => {
@@ -638,6 +676,18 @@ function register(bot) {
     const userId = msg.from ? msg.from.id : msg.chat.id;
     const lang = getUserLanguage(userId);
     bot.sendMessage(msg.chat.id, t(lang, 'catalog_msg'), { parse_mode: 'Markdown' });
+  });
+
+  bot.onText(/^\/referral(?:@\w+)?$/, (msg) => {
+    const userId = msg.from ? msg.from.id : msg.chat.id;
+    const lang = getUserLanguage(userId);
+    const stats = getReferralStats(userId);
+    const link = `https://t.me/gampanginbot?start=ref_${userId}`;
+    bot.sendMessage(
+      msg.chat.id,
+      t(lang, 'referral_msg', { link, count: stats.referralCount, days: REFERRAL_REWARD_DAYS }),
+      { parse_mode: 'Markdown' }
+    );
   });
 
   bot.onText(/\/upgrade(?:\s+(.+))?/, async (msg, match) => {
