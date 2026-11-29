@@ -129,28 +129,39 @@ async function extractPdf(buffer) {
     const lines = [];
     for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
       const page = await doc.getPage(pageNo);
-      const textContent = await page.getTextContent();
-      let currentLine = '';
-      let lastY = null;
-      for (const item of textContent.items) {
-        if (!item || typeof item.str !== 'string') continue;
-        const y = Array.isArray(item.transform) ? item.transform[5] : null;
-        if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && currentLine) {
-          lines.push(currentLine);
-          currentLine = '';
+      try {
+        const textContent = await page.getTextContent();
+        let currentLine = '';
+        let lastY = null;
+        for (const item of textContent.items) {
+          if (!item || typeof item.str !== 'string') continue;
+          const y = Array.isArray(item.transform) ? item.transform[5] : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && currentLine) {
+            lines.push(currentLine);
+            currentLine = '';
+          }
+          currentLine += item.str;
+          if (item.hasEOL) {
+            lines.push(currentLine);
+            currentLine = '';
+            lastY = null;
+          } else {
+            currentLine += ' ';
+            lastY = y;
+          }
         }
-        currentLine += item.str;
-        if (item.hasEOL) {
-          lines.push(currentLine);
-          currentLine = '';
-          lastY = null;
-        } else {
-          currentLine += ' ';
-          lastY = y;
+        if (currentLine) lines.push(currentLine);
+        lines.push('');
+      } finally {
+        // Release this page's parsed structures (operator list, resources)
+        // right away instead of letting every page pile up until the whole
+        // document is destroyed at the end.
+        if (page && typeof page.cleanup === 'function') {
+          try {
+            page.cleanup();
+          } catch (_) {}
         }
       }
-      if (currentLine) lines.push(currentLine);
-      lines.push('');
     }
     return lines.join('\n');
   } finally {

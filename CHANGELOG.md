@@ -15,6 +15,7 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 ### Changed
 - **Separate image and file upload quotas:** Photos and document files no longer share one quota. Free users get 5 images/day and 5 files/day (both configurable globally and per user in the admin panel, which gained a File column and a file limit field). Premium users keep unlimited quiz and explanations, but their uploads are now capped at 25 images/day and 20 files/day; `/ceklimit` shows premium users their remaining upload allowances, and hitting a premium upload cap shows a reset-time notice instead of the upgrade upsell. `/catalog` copy now states the premium upload caps.
 - **Extraction concurrency cap:** At most 3 files are parsed at the same time; further uploads wait in a FIFO queue. Load testing (2,000+ simulated uploads) showed parsing is fast (about 20ms average per file, no slowdown as the user base grows) but a simultaneous burst of large PDFs could spike memory past a 512MB container; the cap cut the 50-file burst peak from about 623MB to about 423MB at the same throughput.
+- **Per-page PDF cleanup:** Each PDF page's parsed structures are released (`page.cleanup()`) as soon as its text is extracted instead of accumulating until the document is destroyed. A/B measurement on a 35-page PDF showed identical output and no regression; the peak stays dominated by the one-time pdf.js engine cost (about 200MB), so this is hygiene for graphically heavy PDFs rather than a footprint fix.
 
 ## [1.2.0] - 2026-11-28
 
