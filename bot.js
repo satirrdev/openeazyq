@@ -16,6 +16,8 @@ const {
   getReferralStats,
   getUserQuota,
   isPriority,
+  isManualPriority,
+  setPriority,
   getAllUsers,
   getUserLanguage,
   setUserLanguage,
@@ -741,6 +743,52 @@ function register(bot) {
     }
   });
 
+  bot.onText(/\/priority(?:\s+(.+))?/, async (msg, match) => {
+    const adminId = process.env.ADMIN_ID;
+    if (!adminId || String(msg.from.id) !== String(adminId)) {
+      bot.sendMessage(msg.chat.id, 'Akses ditolak. Perintah ini cuma buat admin.');
+      return;
+    }
+
+    const rawArgs = (match && match[1] ? match[1].trim() : '').split(/\s+/).filter(Boolean);
+    const targetUserId = rawArgs[0];
+    const mode = (rawArgs[1] || '').toLowerCase();
+
+    if (!targetUserId || (mode && mode !== 'on' && mode !== 'off')) {
+      bot.sendMessage(
+        msg.chat.id,
+        'Format salah! Gunakan: `/priority <userId>` untuk ganti status, atau `/priority <userId> on|off`\nContoh: `/priority 123456789 on`',
+        { parse_mode: 'Markdown' }
+      );
+      return;
+    }
+
+    const enabled = mode ? mode === 'on' : !isManualPriority(targetUserId);
+    setPriority(targetUserId, enabled);
+    const stillPriority = isPriority(targetUserId);
+
+    await bot.sendMessage(
+      msg.chat.id,
+      enabled
+        ? `✅ User \`${targetUserId}\` sekarang berlabel *Prioritas* (manual).`
+        : stillPriority
+          ? `✅ Label Prioritas manual user \`${targetUserId}\` dicabut. User ini masih Prioritas dari paketnya.`
+          : `✅ Label Prioritas user \`${targetUserId}\` dicabut sepenuhnya.`,
+      { parse_mode: 'Markdown' }
+    );
+
+    if (enabled) {
+      try {
+        await bot.sendMessage(
+          targetUserId,
+          '⭐ Akun kamu sekarang berlabel Prioritas! Upload file kamu didahulukan dan jawaban AI diprioritaskan. Makasih udah support @satirvx! 🚀'
+        );
+      } catch (err) {
+        bot.sendMessage(msg.chat.id, `⚠️ Gagal kirim notifikasi ke user: ${err.message}`);
+      }
+    }
+  });
+
   bot.onText(/^\/backup(?:@\w+)?(?:\s.*)?$/, async (msg) => {
     const adminId = process.env.ADMIN_ID;
     if (!adminId || !msg.from || String(msg.from.id) !== String(adminId)) {
@@ -1148,7 +1196,7 @@ function register(bot) {
       if (!buffer) {
         buffer = await downloadTelegramFileBuffer(bot, doc.file_id, MAX_FILE_BYTES);
       }
-      const rawText = await extractText(buffer, format);
+      const rawText = await extractText(buffer, format, { priority: isPriority(userId) });
 
       if (!rawText || rawText.replace(/\s/g, '').length < 20) {
         releaseQuotaReservation(reservation);
@@ -1213,7 +1261,13 @@ function register(bot) {
         releaseQuotaReservation(reservation);
       }
       console.error('Failed to process incoming document:', err.message);
-      bot.sendMessage(chatId, /too large/i.test(err.message || '') ? t(lang, 'file_too_large') : t(lang, 'file_failed'));
+      const failureKey =
+        err && err.code === 'EXTRACT_QUEUE_FULL'
+          ? 'file_queue_full'
+          : /too large/i.test((err && err.message) || '')
+            ? 'file_too_large'
+            : 'file_failed';
+      bot.sendMessage(chatId, t(lang, failureKey));
     } finally {
       if (pendingGroupOwnerId !== null) {
         const pending = pendingGroupMaterialOwners.get(chatId);

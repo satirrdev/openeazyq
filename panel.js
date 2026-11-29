@@ -46,6 +46,19 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
+// True when the request arrived over HTTPS, either directly (TLS socket)
+// or through a tunnel/proxy that reports the original scheme. Used to gate
+// the Secure cookie flag and HSTS, which must never be sent over plain
+// HTTP (the panel is normally reached over HTTP on a bare IP).
+function isSecureRequest(req) {
+  if (req.socket && req.socket.encrypted === true) return true;
+  const proto = String((req.headers && req.headers['x-forwarded-proto']) || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return proto === 'https';
+}
+
 function maskApiKey(key) {
   if (!key || typeof key !== 'string') return '';
   const trimmed = key.trim();
@@ -1289,12 +1302,13 @@ function getDashboardHtml() {
       tbody.innerHTML = filtered.map(u => {
         const isPrem = u.isPremium;
         const statusBadge = isPrem ? '<span class=\"badge badge-active\">PREMIUM</span>' : '<span style=\"color:#a1a1aa; font-size:0.75rem;\">FREE</span>';
+        const priorityBadge = u.isPriority ? ' <span class=\"badge badge-quarantined\">PRIORITY</span>' : '';
         const quizLimitStr = u.quizLimit === 'unlimited' ? '∞' : u.quizLimit;
         const expiryStr = isPrem ? (u.formattedJakartaExpiry || 'Active') : '-';
 
         return '<tr>' +
           '<td><code>' + escapeHtml(u.userId) + '</code></td>' +
-          '<td>' + statusBadge + '</td>' +
+          '<td>' + statusBadge + priorityBadge + '</td>' +
           '<td>' + u.quizCount + ' / ' + quizLimitStr + '</td>' +
           '<td>' + u.explainCount + ' / ' + (u.explainLimit === 'unlimited' ? '∞' : u.explainLimit) + '</td>' +
           '<td>' + u.imageCount + ' / ' + (u.imageLimit === 'unlimited' ? '∞' : u.imageLimit) + '</td>' +
@@ -1303,6 +1317,7 @@ function getDashboardHtml() {
           '<td><div class=\"flex-row\">' +
             '<button class=\"btn btn-secondary btn-sm\" data-user-id=\"' + escapeHtml(u.userId) + '\" onclick=\"openPremiumModal(this.dataset.userId)\">+ Days</button>' +
             '<button class=\"btn btn-secondary btn-sm\" data-user-id=\"' + escapeHtml(u.userId) + '\" onclick=\"openCustomLimitModal(this.dataset.userId)\">Limit</button>' +
+            '<button class=\"btn ' + (u.priorityManual ? 'btn-primary' : 'btn-secondary') + ' btn-sm\" data-user-id=\"' + escapeHtml(u.userId) + '\" onclick=\"togglePriorityItem(this.dataset.userId)\">Priority</button>' +
             '<button class=\"btn btn-secondary btn-sm\" data-user-id=\"' + escapeHtml(u.userId) + '\" onclick=\"resetUserQuotaItem(this.dataset.userId)\">Reset</button>' +
             '<button class=\"btn btn-danger btn-sm\" data-user-id=\"' + escapeHtml(u.userId) + '\" onclick=\"deleteUserItem(this.dataset.userId)\">Delete</button>' +
           '</div></td>' +
@@ -1780,6 +1795,28 @@ function getDashboardHtml() {
       }
     }
 
+    async function togglePriorityItem(userId) {
+      const current = (globalUsers || []).find(x => String(x.userId) === String(userId));
+      const enabled = !(current && current.priorityManual);
+      try {
+        const res = await fetch('/api/users/' + userId + '/priority', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: enabled })
+        });
+        if (res.ok) {
+          showToast(enabled ? 'User ' + userId + ' is now Priority (manual)' : 'Manual Priority removed for user ' + userId, 'success');
+          loadUsersData();
+          loadOverviewData();
+        } else {
+          const data = await res.json().catch(() => ({}));
+          showToast(data.error || 'Failed to update Priority status', 'error');
+        }
+      } catch (err) {
+        showToast('Failed to update Priority status', 'error');
+      }
+    }
+
     async function deleteUserItem(userId) {
       if (!confirm('Are you sure you want to permanently delete user ' + userId + '?')) return;
       try {
@@ -1915,7 +1952,7 @@ async function handleApi(req, res, pathname) {
         const token = auth.createSession();
         res.writeHead(200, {
           'Content-Type': 'application/json',
-          'Set-Cookie': `admin_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`,
+          'Set-Cookie': `admin_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${isSecureRequest(req) ? '; Secure' : ''}`,
         });
         res.end(JSON.stringify({ success: true, token }));
         return;
@@ -1943,7 +1980,7 @@ async function handleApi(req, res, pathname) {
     if (token) auth.deleteSession(token);
     res.writeHead(200, {
       'Content-Type': 'application/json',
-      'Set-Cookie': 'admin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0',
+      'Set-Cookie': `admin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${isSecureRequest(req) ? '; Secure' : ''}`,
     });
     res.end(JSON.stringify({ success: true }));
     return;
@@ -2040,7 +2077,7 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, usersList);
   }
 
-  const userActionMatch = pathname.match(/^\/api\/users\/([^/]+)(?:\/(reset|premium|limits))?$/);
+  const userActionMatch = pathname.match(/^\/api\/users\/([^/]+)(?:\/(reset|premium|limits|priority))?$/);
   if (userActionMatch) {
     const targetUserId = userActionMatch[1];
     const action = userActionMatch[2];
@@ -2083,6 +2120,16 @@ async function handleApi(req, res, pathname) {
       try {
         const body = await parseJsonBody(req);
         const updatedUser = store.setUserLimits(targetUserId, body);
+        return sendJson(res, 200, updatedUser);
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+    }
+
+    if (action === 'priority' && req.method === 'POST') {
+      try {
+        const body = await parseJsonBody(req);
+        const updatedUser = store.setPriority(targetUserId, Boolean(body && body.enabled === true));
         return sendJson(res, 200, updatedUser);
       } catch (err) {
         return sendJson(res, 400, { error: err.message });
@@ -2221,6 +2268,24 @@ function createPanelServer() {
     try {
       const parsedUrl = new URL(req.url, 'http://' + (req.headers.host || 'localhost:5050'));
       const pathname = parsedUrl.pathname;
+
+      // Security headers on every panel response. The HTML CSP allows the
+      // panel's own inline script/style (it is a single-file app) but no
+      // external origins; API responses get a deny-all CSP. HSTS is only
+      // sent when this request actually arrived over HTTPS.
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+      res.setHeader(
+        'Content-Security-Policy',
+        pathname.startsWith('/api/')
+          ? "default-src 'none'; frame-ancestors 'none'"
+          : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      );
+      if (isSecureRequest(req)) {
+        res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+      }
 
       // API Routes
       if (pathname.startsWith('/api/')) {

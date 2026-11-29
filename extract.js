@@ -402,39 +402,70 @@ function stripRtf(rtf) {
 
 // Extraction is CPU- and memory-hungry (a single PDF parse spins up the
 // pdf.js worker and its font caches), so at most 3 files are parsed at the
-// same time. Further uploads wait in a FIFO queue instead of piling onto
-// the RAM all at once; the per-user upload quota still applies before this.
+// same time. Further uploads wait in a queue instead of piling onto the RAM
+// all at once; the per-user upload quota still applies before this.
+//
+// The queue itself is capped: every waiter holds its file buffer (up to
+// 10MB) in memory, so an unbounded queue would let a burst grow RAM without
+// limit. Past MAX_QUEUE_WAITERS the upload is refused with an
+// EXTRACT_QUEUE_FULL error and the caller tells the user to retry shortly.
+//
+// Priority users (the Prioritas label) are served first: their uploads are
+// inserted ahead of regular waiters, FIFO within each class.
 const MAX_CONCURRENT_EXTRACTS = 3;
+const MAX_QUEUE_WAITERS = 20;
 let activeExtracts = 0;
 const extractWaiters = [];
 
-function acquireExtractSlot() {
+function acquireExtractSlot(priority) {
   if (activeExtracts < MAX_CONCURRENT_EXTRACTS) {
     activeExtracts++;
     return Promise.resolve();
   }
-  return new Promise((resolve) => extractWaiters.push(resolve));
+  if (extractWaiters.length >= MAX_QUEUE_WAITERS) {
+    const err = new Error('Extraction queue is full');
+    err.code = 'EXTRACT_QUEUE_FULL';
+    throw err;
+  }
+  return new Promise((resolve) => {
+    const waiter = { resolve, priority: priority === true };
+    if (waiter.priority) {
+      const firstRegular = extractWaiters.findIndex((w) => !w.priority);
+      if (firstRegular === -1) {
+        extractWaiters.push(waiter);
+      } else {
+        extractWaiters.splice(firstRegular, 0, waiter);
+      }
+    } else {
+      extractWaiters.push(waiter);
+    }
+  });
 }
 
 function releaseExtractSlot() {
   const next = extractWaiters.shift();
   if (next) {
-    // Hand the slot straight to the oldest waiter; the count stays the same.
-    next();
+    // Hand the slot straight to the first waiter in line (Priority users
+    // are queued ahead of regular ones); the count stays the same.
+    next.resolve();
   } else {
     activeExtracts--;
   }
 }
 
 function getExtractStats() {
-  return { active: activeExtracts, waiting: extractWaiters.length };
+  return {
+    active: activeExtracts,
+    waiting: extractWaiters.length,
+    waitingPriority: extractWaiters.filter((w) => w.priority).length,
+  };
 }
 
-async function extractText(buffer, format) {
+async function extractText(buffer, format, opts = {}) {
   if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new Error('Empty file buffer');
   }
-  await acquireExtractSlot();
+  await acquireExtractSlot(Boolean(opts && opts.priority));
   try {
     return await parseToText(buffer, format);
   } finally {
@@ -492,6 +523,7 @@ async function parseToText(buffer, format) {
 module.exports = {
   MAX_TEXT_CHARS,
   MAX_CONCURRENT_EXTRACTS,
+  MAX_QUEUE_WAITERS,
   getExtractStats,
   SUPPORTED_FORMATS: Object.keys(EXT_TO_FORMAT).map((ext) => ext.slice(1)),
   detectFormat,

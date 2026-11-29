@@ -242,6 +242,7 @@ function getUser(userId) {
       lastQuizDate: todayWIB,
       premiumUntil: 0,
       priorityUntil: 0,
+      priorityManual: false,
       language: 'en',
       referredBy: null,
       referralCount: 0,
@@ -260,6 +261,7 @@ function getUser(userId) {
   if (typeof users[id].explainCount !== 'number') users[id].explainCount = 0;
   if (typeof users[id].imageCount !== 'number') users[id].imageCount = 0;
   if (typeof users[id].fileCount !== 'number') users[id].fileCount = 0;
+  if (typeof users[id].priorityManual !== 'boolean') users[id].priorityManual = false;
   if (!users[id].language) users[id].language = 'en';
   if (users[id].referredBy === undefined) users[id].referredBy = null;
   if (typeof users[id].referralCount !== 'number') users[id].referralCount = 0;
@@ -472,7 +474,24 @@ function revokePremium(userId) {
 
 function isPriority(userId) {
   const user = getUser(userId);
+  if (user.priorityManual === true) return true;
   return typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now();
+}
+
+function isManualPriority(userId) {
+  const user = getUser(userId);
+  return user.priorityManual === true;
+}
+
+// Manual Priority is an admin-controlled label, independent of Premium: it
+// can be granted to any user from the panel or with /priority, and it drives
+// the same perks as package Priority (extraction queue first, one extra AI
+// retry, the label) without touching premiumUntil or priorityUntil.
+function setPriority(userId, enabled) {
+  const user = getUser(userId);
+  user.priorityManual = enabled === true;
+  saveUsers();
+  return user;
 }
 
 function upgradeUser(userId, days) {
@@ -758,6 +777,9 @@ function getAllUsers() {
       lastQuizDate: user.lastQuizDate,
       premiumUntil: user.premiumUntil,
       isPremium,
+      isPriority: user.priorityManual === true || (typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now()),
+      priorityManual: user.priorityManual === true,
+      priorityUntil: user.priorityUntil,
       formattedJakartaExpiry,
       customLimits: user.customLimits || null,
       quizLimit: quizLimit === Infinity ? 'unlimited' : quizLimit,
@@ -785,7 +807,7 @@ function getUserQuota(userId) {
   const remainingFile = fileLimit === Infinity ? Infinity : Math.max(0, fileLimit - fileCount);
   return {
     isPremium,
-    isPriority: typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now(),
+    isPriority: user.priorityManual === true || (typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now()),
     premiumUntil: user.premiumUntil,
     used: user.quizCount,
     total: quizLimit === Infinity ? Infinity : quizLimit,
@@ -852,6 +874,8 @@ module.exports = {
   REFERRAL_REWARD_DAYS,
   REFERRAL_MAX_INVITES,
   hasUser,
+  isManualPriority,
+  setPriority,
   applyReferral,
   getReferralStats,
   resetUserQuota,

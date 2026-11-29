@@ -22,6 +22,7 @@ const {
   extractText,
   MAX_TEXT_CHARS,
   MAX_CONCURRENT_EXTRACTS,
+  MAX_QUEUE_WAITERS,
   getExtractStats,
 } = require('../extract');
 
@@ -170,7 +171,49 @@ async function runExtractionTests() {
       assert.ok(text.includes('Fotosintesis'), 'every queued parse must still succeed');
     }
     const after = getExtractStats();
-    assert.deepStrictEqual(after, { active: 0, waiting: 0 }, 'queue must drain completely');
+    assert.deepStrictEqual(after, { active: 0, waiting: 0, waitingPriority: 0 }, 'queue must drain completely');
+  });
+
+  await test('extractText refuses new work once the queue is full', async () => {
+    const pdfBuffer = fs.readFileSync(path.join(FIXTURES_DIR, 'kisi.pdf'));
+    const txtBuffer = Buffer.from('Antrian penuh uji materi fotosintesis untuk antrean ekstrak.');
+    const jobs = [];
+    for (let i = 0; i < MAX_CONCURRENT_EXTRACTS; i++) {
+      jobs.push(extractText(pdfBuffer, 'pdf'));
+    }
+    for (let i = 0; i < MAX_QUEUE_WAITERS; i++) {
+      jobs.push(extractText(txtBuffer, 'txt'));
+    }
+    const during = getExtractStats();
+    assert.strictEqual(during.waiting, MAX_QUEUE_WAITERS, 'queue must be exactly full');
+    await assert.rejects(
+      () => extractText(txtBuffer, 'txt'),
+      (err) => err && err.code === 'EXTRACT_QUEUE_FULL',
+      'an upload past the queue cap must be refused with EXTRACT_QUEUE_FULL'
+    );
+    const texts = await Promise.all(jobs);
+    assert.strictEqual(texts.length, MAX_CONCURRENT_EXTRACTS + MAX_QUEUE_WAITERS);
+    const after = getExtractStats();
+    assert.deepStrictEqual(after, { active: 0, waiting: 0, waitingPriority: 0 }, 'queue must drain completely');
+  });
+
+  await test('priority uploads are extracted before regular waiters', async () => {
+    const pdfBuffer = fs.readFileSync(path.join(FIXTURES_DIR, 'kisi.pdf'));
+    const txtBuffer = Buffer.from('Materi uji urutan prioritas antrean ekstrak file kisi-kisi.');
+    const holders = [];
+    for (let i = 0; i < MAX_CONCURRENT_EXTRACTS; i++) {
+      holders.push(extractText(pdfBuffer, 'pdf'));
+    }
+    const finishOrder = [];
+    const regular1 = extractText(txtBuffer, 'txt').then(() => finishOrder.push('regular1'));
+    const priorityJob = extractText(txtBuffer, 'txt', { priority: true }).then(() => finishOrder.push('priority'));
+    const regular2 = extractText(txtBuffer, 'txt').then(() => finishOrder.push('regular2'));
+    const during = getExtractStats();
+    assert.strictEqual(during.waiting, 3, 'all three uploads must be waiting');
+    assert.strictEqual(during.waitingPriority, 1, 'exactly one waiter is priority');
+    await Promise.all([...holders, regular1, priorityJob, regular2]);
+    assert.strictEqual(finishOrder[0], 'priority', 'the priority upload must be served first');
+    assert.deepStrictEqual(finishOrder.slice(1).sort(), ['regular1', 'regular2']);
   });
 }
 
