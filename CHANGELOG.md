@@ -5,6 +5,14 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-29
+
+### Added
+- **Document file uploads (`extract.js`):** Users can send study files and exam blueprints (kisi-kisi) as Telegram documents. Supported formats: PDF, DOC, DOCX, XLS, XLSX, XLSB, ODS, CSV, TSV, PPT, PPTX, ODT, ODP, TXT, MD, RTF (max 10MB per file). The bot extracts the text on the server with pure-JavaScript parsers (pdfjs-dist, mammoth, word-extractor, SheetJS, plus hand-written extractors for legacy PPT binaries, ODF, PPTX, and RTF), so the text-only AI models never need file/multimodal support. Long files are distilled once at upload time into a compact topic outline (max 1500 chars) that feeds the existing quiz and explain flows; the full extracted text (capped at 20,000 chars) is kept in the session. Files whose text cannot be read (scanned/image-only documents) are rejected without charge, with guidance to send a photo instead. New user-facing strings in both languages cover reading progress, success, too-large, unsupported-format, no-text, and failure cases.
+
+### Changed
+- **Upload quota wording:** The shared daily upload quota (free default 5/day) now covers document files as well as images. `/ceklimit`, the limit-reached upsell, `/start`, `/catalog`, and the admin panel labels now say "File & Image Upload" / "Upload File & Gambar".
+
 ## [1.2.0] - 2026-11-28
 
 ### Added
