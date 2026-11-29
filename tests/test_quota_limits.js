@@ -1200,7 +1200,7 @@ function registerAllSuites() {
       assert.strictEqual(quotaPrem.file.remaining, 20);
     });
 
-    test('7.2 bot.setMyCommands is called on register(bot) with start, quiz, reset, language, ceklimit, iduser, redeem, catalog, and referral', () => {
+    test('7.2 bot.setMyCommands is called on register(bot) with start, quiz, reset, language, ceklimit, iduser, redeem, catalog, referral, and changelog', () => {
       const { commandsCalls } = createMockBot();
       assert.strictEqual(commandsCalls.length, 1);
       assert.deepStrictEqual(
@@ -1215,6 +1215,7 @@ function registerAllSuites() {
           { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
           { command: 'catalog', description: 'Lihat katalog harga Premium' },
           { command: 'referral', description: 'Undang teman & dapat Premium gratis 3 hari' },
+          { command: 'changelog', description: 'Lihat update terbaru GampangBot' },
         ]
       );
     });

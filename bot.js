@@ -349,6 +349,7 @@ function register(bot) {
     { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
     { command: 'catalog', description: 'Lihat katalog harga Premium' },
     { command: 'referral', description: 'Undang teman & dapat Premium gratis 3 hari' },
+    { command: 'changelog', description: 'Lihat update terbaru GampangBot' },
   ];
   if (typeof bot.setMyCommands === 'function') {
     bot.setMyCommands(BOT_COMMANDS).catch((err) => {
@@ -688,6 +689,12 @@ function register(bot) {
     const userId = msg.from ? msg.from.id : msg.chat.id;
     const lang = getUserLanguage(userId);
     bot.sendMessage(msg.chat.id, t(lang, 'catalog_msg'), { parse_mode: 'Markdown' });
+  });
+
+  bot.onText(/^\/changelog(?:@\w+)?$/, (msg) => {
+    const userId = msg.from ? msg.from.id : msg.chat.id;
+    const lang = getUserLanguage(userId);
+    bot.sendMessage(msg.chat.id, t(lang, 'changelog_msg'), { parse_mode: 'Markdown' });
   });
 
   bot.onText(/^\/referral(?:@\w+)?$/, (msg) => {

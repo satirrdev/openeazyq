@@ -168,6 +168,23 @@ async function runBotTests() {
     const fresh = sentMessages.slice(before);
     assert.ok(fresh.some((m) => /Format salah/.test(m.text)), 'admin must see the usage hint');
   });
+
+  await test('/changelog shows user-facing updates only, with the full-changelog link', async () => {
+    const before = sentMessages.length;
+    await dispatchMessage(privateMsg(STRANGER, '/changelog'));
+    const fresh = sentMessages.slice(before).filter((m) => String(m.chatId) === String(STRANGER));
+    assert.ok(fresh.length >= 1, 'user must get a changelog reply');
+    const text = fresh[fresh.length - 1].text;
+    assert.ok(text.includes('v1.3.0'), 'the latest version must be listed');
+    assert.ok(
+      text.includes('github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md'),
+      'the reply must link to the full changelog'
+    );
+    assert.ok(
+      !/security header|cookie|heap|adm-zip|content-security/i.test(text),
+      'backend-only changes must not be shown to users'
+    );
+  });
 }
 
 async function runPanelTests() {

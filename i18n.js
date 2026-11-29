@@ -91,6 +91,19 @@ const STRINGS = {
       'Cocok buat: satu semester penuh, persiapan ujian besar\n\n' +
       '📌 *Cara beli:* ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
+    changelog_msg:
+      '🆕 *GampangBot Updates*\n\n' +
+      '*v1.3.0*\n' +
+      '• You can now send study files and exam blueprints (PDF, Word, Excel, PowerPoint, and more, max 10MB). The bot reads the content, and the material can go straight into a quiz or an explanation.\n' +
+      '• /referral: invite friends with your personal link and earn 3 days of Premium per friend (max 10 friends).\n' +
+      '• Photo and file quotas are now separate: free users get 5 photos and 5 files per day.\n' +
+      '• Premium users: quizzes and explanations stay unlimited, uploads are capped at 25 photos and 20 files per day.\n' +
+      '• Priority users: file uploads are processed first when the server is busy.\n\n' +
+      '*v1.2.0*\n' +
+      '• /redeem CODE: turn a code into Premium.\n' +
+      '• /catalog: see the Premium packages, prices, and how to buy.\n' +
+      '• The 90-day package gets the Priority label: AI answers are prioritized, plus a special label in /ceklimit.\n\n' +
+      'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
     language_btn_en: '🇬🇧 English',
@@ -207,6 +220,19 @@ const STRINGS = {
       'Cocok buat: satu semester penuh, persiapan ujian besar\n\n' +
       '📌 *Cara beli:* ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
+    changelog_msg:
+      '🆕 *Update GampangBot*\n\n' +
+      '*v1.3.0*\n' +
+      '• Sekarang bisa kirim file materi & kisi-kisi (PDF, Word, Excel, PowerPoint, dan lainnya, maks 10MB). Bot bacakan isinya, lalu materinya bisa langsung dibuat kuis atau penjelasan.\n' +
+      '• /referral: undang teman pakai link pribadi, dapat Premium 3 hari per teman (maks 10 teman).\n' +
+      '• Kuota foto & file sekarang terpisah: user gratis dapat 5 foto dan 5 file per hari.\n' +
+      '• User Premium: kuis & penjelasan tetap tanpa batas, upload maks 25 foto dan 20 file per hari.\n' +
+      '• User Prioritas: upload file didahulukan pas server lagi ramai.\n\n' +
+      '*v1.2.0*\n' +
+      '• /redeem KODE: tukar kode jadi Premium.\n' +
+      '• /catalog: lihat paket Premium, harga, dan cara belinya.\n' +
+      '• Paket 90 hari dapat label Prioritas: jawaban AI diprioritaskan plus label khusus di /ceklimit.\n\n' +
+      'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
     language_btn_en: '🇬🇧 English',
