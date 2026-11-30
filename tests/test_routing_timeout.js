@@ -1900,10 +1900,19 @@ function registerAllSuites() {
         false,
         'CHOICE_KEYBOARD prompt must be bypassed for follow-up questions'
       );
-      assert.strictEqual(
-        sentMessages.some((m) => m.chatId === chatId && m.opts && m.opts.reply_markup),
-        false,
-        'No inline keyboard markup should be sent during follow-up'
+      // v1.4.0: the follow-up answer legitimately carries the learning
+      // loop feedback keyboard (FB_UP:/FB_DN:); what must stay bypassed
+      // is the CHOICE_KEYBOARD.
+      const markups = sentMessages
+        .filter((m) => m.chatId === chatId && m.opts && m.opts.reply_markup)
+        .map((m) => JSON.stringify(m.opts.reply_markup));
+      assert.ok(
+        markups.every((mk) => !mk.includes('CHOICE_')),
+        'CHOICE_KEYBOARD markup must not be sent during follow-up'
+      );
+      assert.ok(
+        markups.some((mk) => mk.includes('FB_UP:') && mk.includes('FB_DN:')),
+        'Feedback keyboard should be attached to the follow-up answer'
       );
 
       // Verify answer delivered and history updated

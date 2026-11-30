@@ -88,10 +88,10 @@ const STRINGS = {
       '🎁 Have a promo code? Redeem it with /redeem CODE',
     changelog_msg:
       '## 🆕 GampangBot Updates\n\n' +
-      '### v1.3.1\n' +
+      '### v1.4.0\n' +
+      '- 👍 You can now rate every explanation with the 👍 👎 buttons below it. Highly rated explanations are reviewed and used to make future explanations better.\n' +
       '- ✨ Explanations and quizzes now render as **rich text**: section headings, tables, and quotes make them much easier to read.\n' +
       '- 🎨 Bot messages like /start, /catalog, /ceklimit, and /referral are now more colorful and neatly structured.\n' +
-      '- 📚 Explanations can use comparison tables and dedicated tip sections.\n' +
       '- 🧮 Math formulas now render as clean LaTeX math.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
@@ -107,6 +107,11 @@ const STRINGS = {
     quiz_next_prompt: 'Want to continue? Send more material! 📥',
     btn_quiz: '📝 Create Quiz',
     btn_explain: '💡 Explain Concept',
+    fb_helpful: '👍 Helpful',
+    fb_not_helpful: '👎 Not helpful',
+    fb_thanks: 'Thanks for the feedback!',
+    fb_expired: 'This feedback button has expired.',
+    fb_not_yours: 'This explanation was not for you.',
     hint_refusal: 'Nope, the question is locked 🔒 Focus on answering what is on screen, you got this! 💪',
     hint_limit_reached: 'Hint limit reached (max 2 per quiz) 🔒 Please choose your answer from the buttons below! 👇',
     ceklimit_title: '📊 *Your Daily Quota Status*',
@@ -207,10 +212,10 @@ const STRINGS = {
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     changelog_msg:
       '## 🆕 Update GampangBot\n\n' +
-      '### v1.3.1\n' +
+      '### v1.4.0\n' +
+      '- 👍 Sekarang kamu bisa menilai setiap penjelasan lewat tombol 👍 👎 di bawahnya. Penjelasan dengan nilai bagus akan ditinjau dan dipakai untuk membuat penjelasan berikutnya makin bagus.\n' +
       '- ✨ Penjelasan dan kuis sekarang tampil **rich text**: ada judul bagian, tabel, dan kutipan, jadi jauh lebih enak dibaca.\n' +
       '- 🎨 Pesan bot seperti /start, /catalog, /ceklimit, dan /referral sekarang lebih berwarna dan rapi.\n' +
-      '- 📚 Penjelasan bisa memakai tabel perbandingan dan bagian tips khusus.\n' +
       '- 🧮 Rumus matematika sekarang tampil sebagai rumus LaTeX yang rapi.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
@@ -226,6 +231,11 @@ const STRINGS = {
     quiz_next_prompt: 'Mau lanjut? Kirim materi lain dong! 📥',
     btn_quiz: '📝 Bikin Kuis',
     btn_explain: '💡 Jelasin Konsep',
+    fb_helpful: '👍 Membantu',
+    fb_not_helpful: '👎 Kurang',
+    fb_thanks: 'Makasih buat masukannya!',
+    fb_expired: 'Tombol nilai ini sudah kedaluwarsa.',
+    fb_not_yours: 'Penjelasan ini bukan buat kamu.',
     hint_refusal: 'Nope, soalnya udah dikunci 🔒 Fokus jawab yang ada ya, lu pasti bisa! 💪',
     hint_limit_reached: 'Batas petunjuk tercapai (maks 2 per kuis) 🔒 Yuk langsung pilih jawaban di tombol bawah! 👇',
     ceklimit_title: '📊 *Status Kuota Harian Kamu*',

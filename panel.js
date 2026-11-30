@@ -5,6 +5,15 @@ const providers = require('./providers');
 const store = require('./store');
 const backup = require('./backup');
 const bot = require('./bot');
+// Learning loop admin (v1.4.0). Same disable-on-corrupt stance as bot.js.
+let learn = null;
+try {
+  learn = require('./learn');
+  learn.init();
+} catch (e) {
+  console.error('Learning loop disabled in panel:', e.message);
+  learn = null;
+}
 
 const DEFAULT_PORT = process.env.PANEL_PORT ? parseInt(process.env.PANEL_PORT, 10) : 5050;
 
@@ -853,6 +862,56 @@ function getDashboardHtml() {
           </table>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Bank Contoh (Learning Loop)</div>
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
+              Penjelasan yang dinilai membantu oleh user masuk sebagai kandidat. Setujui kandidat untuk dipakai bot sebagai contoh saat menjawab soal yang mirip. Record yang ditandai tidak membantu tidak pernah dipakai.
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="openLearnAddModal()">+ Contoh Manual</button>
+        </div>
+
+        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem;">
+          <label style="font-size: 0.85rem;">Filter
+            <select id="learnStatusFilter" onchange="renderLearnTable()">
+              <option value="candidate">Kandidat</option>
+              <option value="approved">Disetujui</option>
+              <option value="flagged">Ditandai tidak membantu</option>
+              <option value="rejected">Ditolak</option>
+              <option value="all">Semua</option>
+            </select>
+          </label>
+          <label style="font-size: 0.85rem;">
+            <input type="checkbox" id="learnInjectionToggle" onchange="toggleLearnInjection(this.checked)"> Injeksi contoh ke prompt aktif
+          </label>
+          <span id="learnStats" style="font-size: 0.85rem; color: var(--text-muted);"></span>
+          <button class="btn btn-secondary btn-sm" onclick="loadLearnRecords()">Muat Ulang</button>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Soal</th>
+                <th>Jawaban</th>
+                <th>Bhs</th>
+                <th>Suka</th>
+                <th>Tidak</th>
+                <th>Sumber</th>
+                <th>Status</th>
+                <th>Ditawarkan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="learnTableBody">
+              <tr><td colspan="9" style="text-align: center; color: var(--text-dim);">Loading contoh...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 4: MESSAGING -->
@@ -1071,6 +1130,37 @@ function getDashboardHtml() {
   </div>
 
   <!-- MODAL: ADD REDEEM CODE -->
+  <div class="modal-backdrop" id="learnModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="learnModalTitle">Contoh Penjelasan</div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('learnModal')">✕</button>
+      </div>
+      <form id="learnForm" onsubmit="handleSaveLearn(event)">
+        <input type="hidden" id="learnRecordId">
+        <div class="field-group">
+          <label for="learnQuestion">Soal / Pertanyaan</label>
+          <textarea id="learnQuestion" rows="3" required maxlength="2000" placeholder="Tulis soal atau pertanyaan user"></textarea>
+        </div>
+        <div class="field-group">
+          <label for="learnAnswer">Penjelasan</label>
+          <textarea id="learnAnswer" rows="8" required maxlength="6000" placeholder="Tulis penjelasan yang menjadi contoh"></textarea>
+        </div>
+        <div class="field-group" id="learnLangGroup">
+          <label for="learnLang">Bahasa</label>
+          <select id="learnLang">
+            <option value="id">Bahasa Indonesia</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('learnModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="learnSaveBtn">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="redeemCodeModal">
     <div class="modal">
       <div class="modal-header">
@@ -1128,7 +1218,7 @@ function getDashboardHtml() {
         section.classList.toggle('active', section.id === 'tab-' + tabId);
       });
       if (tabId === 'providers') loadProvidersData();
-      if (tabId === 'users') { loadUsersData(); loadRedeemCodesData(); }
+      if (tabId === 'users') { loadUsersData(); loadRedeemCodesData(); loadLearnRecords(); }
       if (tabId === 'settings') loadSettingsData();
       if (tabId === 'overview') loadOverviewData();
     }
@@ -1711,6 +1801,179 @@ function getDashboardHtml() {
       }
     }
 
+    // ---------------- LEARNING LOOP (BANK CONTOH) ----------------
+    let learnRecordsCache = [];
+    let learnStatsCache = null;
+
+    async function loadLearnRecords() {
+      const tbody = document.getElementById('learnTableBody');
+      if (!tbody) return;
+      try {
+        const res = await fetch('/api/learn/records');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        learnRecordsCache = data.records || [];
+        learnStatsCache = data.stats || null;
+        const toggle = document.getElementById('learnInjectionToggle');
+        if (toggle) toggle.checked = Boolean(data.injectionEnabled);
+        const statsEl = document.getElementById('learnStats');
+        if (statsEl && learnStatsCache) {
+          statsEl.textContent = 'Kandidat: ' + learnStatsCache.candidate +
+            ' | Disetujui: ' + learnStatsCache.approved + '/' + learnStatsCache.maxApproved +
+            ' | Ditandai: ' + learnStatsCache.flagged +
+            ' | Suara hari ini: ' + learnStatsCache.votesToday +
+            (learnStatsCache.loopEnabled ? '' : ' | LOOP MATI (env LEARN_EXAMPLES=off)');
+        }
+        renderLearnTable();
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-dim);">Gagal memuat contoh. Learning loop mungkin nonaktif.</td></tr>';
+      }
+    }
+
+    function learnSnippet(text, max) {
+      const s = String(text || '').replace(/\s+/g, ' ').trim();
+      return s.length > max ? s.slice(0, max) + '...' : s;
+    }
+
+    function renderLearnTable() {
+      const tbody = document.getElementById('learnTableBody');
+      if (!tbody) return;
+      const filter = (document.getElementById('learnStatusFilter') || {}).value || 'candidate';
+      const rows = learnRecordsCache.filter(function (r) { return filter === 'all' || r.status === filter; });
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-dim);">Tidak ada record pada filter ini.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(function (r) {
+        let actions = '';
+        if (r.status === 'candidate') {
+          actions += '<button class="btn btn-primary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="learnAction(this.dataset.id, \'approve\')">Setujui</button> ';
+          actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="learnAction(this.dataset.id, \'reject\')">Tolak</button> ';
+        }
+        if (r.status === 'flagged' || r.status === 'rejected') {
+          actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="learnAction(this.dataset.id, \'promote\')">Jadikan Kandidat</button> ';
+        }
+        actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="openLearnEditModal(this.dataset.id)">Lihat / Edit</button> ';
+        actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="deleteLearnRecord(this.dataset.id)">Hapus</button>';
+        const linkMark = r.hasLink ? ' <span title="Jawaban mengandung tautan" style="color: var(--text-muted);">[ada link]</span>' : '';
+        return '<tr>' +
+          '<td style="max-width: 220px;">' + escapeHtml(learnSnippet(r.question, 110)) + '</td>' +
+          '<td style="max-width: 300px;">' + escapeHtml(learnSnippet(r.answer, 140)) + linkMark + '</td>' +
+          '<td>' + escapeHtml(r.lang || 'id') + '</td>' +
+          '<td>' + (r.up || 0) + '</td>' +
+          '<td>' + (r.down || 0) + '</td>' +
+          '<td>' + escapeHtml(r.source || 'rating') + '</td>' +
+          '<td>' + escapeHtml(r.status) + '</td>' +
+          '<td>' + (r.uses || 0) + 'x</td>' +
+          '<td style="white-space: nowrap;">' + actions + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function learnAction(id, action) {
+      try {
+        const res = await fetch('/api/learn/records/' + encodeURIComponent(id) + '/' + action, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok !== false) {
+          showToast('Record ' + action + ' berhasil', 'info');
+          loadLearnRecords();
+        } else {
+          showToast(data.reason || data.error || 'Aksi gagal', 'error');
+        }
+      } catch (err) {
+        showToast('Network error', 'error');
+      }
+    }
+
+    async function deleteLearnRecord(id) {
+      if (!confirm('Hapus record contoh ini secara permanen?')) return;
+      try {
+        const res = await fetch('/api/learn/records/' + encodeURIComponent(id), { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Record dihapus', 'info');
+          loadLearnRecords();
+        } else {
+          const data = await res.json().catch(() => ({}));
+          showToast(data.error || 'Gagal menghapus', 'error');
+        }
+      } catch (err) {
+        showToast('Network error', 'error');
+      }
+    }
+
+    async function toggleLearnInjection(checked) {
+      try {
+        const res = await fetch('/api/learn/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ injectionEnabled: Boolean(checked) })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        showToast('Injeksi contoh ' + (checked ? 'diaktifkan' : 'dimatikan'), 'info');
+        loadLearnRecords();
+      } catch (err) {
+        showToast('Gagal mengubah pengaturan injeksi', 'error');
+      }
+    }
+
+    function openLearnAddModal() {
+      document.getElementById('learnModalTitle').textContent = 'Tambah Contoh Manual (langsung disetujui)';
+      document.getElementById('learnRecordId').value = '';
+      document.getElementById('learnQuestion').value = '';
+      document.getElementById('learnQuestion').readOnly = false;
+      document.getElementById('learnAnswer').value = '';
+      document.getElementById('learnLangGroup').style.display = '';
+      openModal('learnModal');
+    }
+
+    function openLearnEditModal(id) {
+      const r = learnRecordsCache.find(function (item) { return item.id === id; });
+      if (!r) return;
+      document.getElementById('learnModalTitle').textContent = 'Contoh (' + r.status + ')';
+      document.getElementById('learnRecordId').value = r.id;
+      document.getElementById('learnQuestion').value = r.question || '';
+      document.getElementById('learnQuestion').readOnly = true;
+      document.getElementById('learnAnswer').value = r.answer || '';
+      document.getElementById('learnLangGroup').style.display = 'none';
+      openModal('learnModal');
+    }
+
+    async function handleSaveLearn(e) {
+      e.preventDefault();
+      const id = document.getElementById('learnRecordId').value;
+      const answer = document.getElementById('learnAnswer').value;
+      try {
+        let res;
+        if (id) {
+          res = await fetch('/api/learn/records/' + encodeURIComponent(id) + '/edit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ answer: answer })
+          });
+        } else {
+          res = await fetch('/api/learn/records', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              question: document.getElementById('learnQuestion').value,
+              answer: answer,
+              lang: document.getElementById('learnLang').value
+            })
+          });
+        }
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok !== false) {
+          showToast('Contoh tersimpan', 'info');
+          closeModal('learnModal');
+          loadLearnRecords();
+        } else {
+          showToast(data.reason || data.error || 'Gagal menyimpan', 'error');
+        }
+      } catch (err) {
+        showToast('Network error', 'error');
+      }
+    }
+
     function openCustomLimitModal(userId) {
       const u = globalUsers.find(item => String(item.userId) === String(userId)) || {};
       document.getElementById('customLimitUserId').value = userId;
@@ -2171,6 +2434,73 @@ async function handleApi(req, res, pathname) {
   if (redeemCodeMatch && req.method === 'DELETE') {
     const deleted = store.deleteRedeemCode(decodeURIComponent(redeemCodeMatch[1]));
     if (!deleted) return sendJson(res, 404, { error: 'Redeem code not found' });
+    return sendJson(res, 200, { success: true });
+  }
+
+  // ---------------- LEARNING LOOP API ----------------
+  if (pathname === '/api/learn/records' && req.method === 'GET') {
+    if (!learn) return sendJson(res, 503, { error: 'Learning loop unavailable' });
+    learn.flushOffered();
+    return sendJson(res, 200, {
+      records: learn.listRecords('all'),
+      stats: learn.stats(),
+      injectionEnabled: learn.isInjectionEnabled(),
+    });
+  }
+
+  if (pathname === '/api/learn/records' && req.method === 'POST') {
+    if (!learn) return sendJson(res, 503, { error: 'Learning loop unavailable' });
+    try {
+      const body = await parseJsonBody(req);
+      const result = learn.addAdminExample({
+        question: body.question,
+        answer: body.answer,
+        lang: body.lang,
+      });
+      if (!result.ok) return sendJson(res, 400, { error: result.reason || 'Failed to add example' });
+      return sendJson(res, 201, result);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/learn/settings' && req.method === 'POST') {
+    if (!learn) return sendJson(res, 503, { error: 'Learning loop unavailable' });
+    try {
+      const body = await parseJsonBody(req);
+      const enabled = learn.setInjectionEnabled(body.injectionEnabled);
+      return sendJson(res, 200, { success: true, injectionEnabled: enabled });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  const learnActionMatch = pathname.match(/^\/api\/learn\/records\/([^/]+)\/(approve|reject|promote|edit)$/);
+  if (learnActionMatch && req.method === 'POST') {
+    if (!learn) return sendJson(res, 503, { error: 'Learning loop unavailable' });
+    try {
+      const id = decodeURIComponent(learnActionMatch[1]);
+      const action = learnActionMatch[2];
+      let result;
+      if (action === 'approve') result = learn.approve(id);
+      else if (action === 'reject') result = learn.reject(id);
+      else if (action === 'promote') result = learn.promote(id);
+      else {
+        const body = await parseJsonBody(req);
+        result = learn.editAnswer(id, body.answer);
+      }
+      if (!result.ok) return sendJson(res, 404, { error: result.reason || 'Action failed' });
+      return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  const learnRecordMatch = pathname.match(/^\/api\/learn\/records\/([^/]+)$/);
+  if (learnRecordMatch && req.method === 'DELETE') {
+    if (!learn) return sendJson(res, 503, { error: 'Learning loop unavailable' });
+    const result = learn.remove(decodeURIComponent(learnRecordMatch[1]));
+    if (!result.ok) return sendJson(res, 404, { error: 'Record not found' });
     return sendJson(res, 200, { success: true });
   }
 

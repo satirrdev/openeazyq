@@ -175,9 +175,9 @@ async function runBotTests() {
     const fresh = sentMessages.slice(before).filter((m) => String(m.chatId) === String(STRANGER));
     assert.ok(fresh.length >= 1, 'user must get a changelog reply');
     const text = fresh[fresh.length - 1].text;
-    assert.ok(text.includes('v1.3.1'), 'the latest version must be listed');
+    assert.ok(text.includes('v1.4.0'), 'the latest version must be listed');
+    assert.ok(!text.includes('v1.3.1'), 'older versions must not be listed');
     assert.ok(!text.includes('v1.3.0'), 'older versions must not be listed');
-    assert.ok(!text.includes('v1.2.0'), 'older versions must not be listed');
     assert.ok(
       text.includes('github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md'),
       'the reply must link to the full changelog'

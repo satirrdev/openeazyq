@@ -1,6 +1,17 @@
 const { ask } = require('./llm');
 const { latexToUnicode } = require('./math');
 const rich = require('./rich');
+// Learning loop (v1.4.0): user-rated explanations become admin-curated
+// few-shot examples. A corrupt learn.json disables the loop instead of
+// taking the bot down.
+let learn = null;
+try {
+  learn = require('./learn');
+  learn.init();
+} catch (e) {
+  console.error('Learning loop disabled:', e.message);
+  learn = null;
+}
 const store = require('./store');
 const {
   canTakeQuiz,
@@ -1037,6 +1048,31 @@ function register(bot) {
         return;
       }
 
+      // Learning loop feedback (👍 / 👎 under explanations)
+      if (data.startsWith('FB_UP:') || data.startsWith('FB_DN:')) {
+        const kind = data.startsWith('FB_UP:') ? 'up' : 'down';
+        const recordId = data.slice(6);
+        let result = { ok: false, reason: 'disabled' };
+        if (learn) {
+          try {
+            result = learn.vote(recordId, userId, kind);
+          } catch (e) {
+            console.error('Learn vote failed:', e.message);
+          }
+        }
+        if (!result.ok) {
+          const key = result.reason === 'not_owner' ? 'fb_not_yours' : 'fb_expired';
+          await bot.answerCallbackQuery(query.id, { text: t(lang, key) }).catch(() => {});
+          return;
+        }
+        await bot.answerCallbackQuery(query.id, { text: t(lang, 'fb_thanks') }).catch(() => {});
+        await bot.editMessageReplyMarkup(undefined, {
+          chat_id: chatId,
+          message_id: query.message.message_id,
+        }).catch(() => {});
+        return;
+      }
+
       // Choice: quiz vs explain
       if (data === 'CHOICE_QUIZ' || data === 'CHOICE_EXPLAIN') {
         if (!canAccessGroupSession(query.message.chat, s, userId)) {
@@ -1360,6 +1396,60 @@ function register(bot) {
     }
   }
 
+  // --- Learning loop helpers (v1.4.0) -------------------------------------
+  function feedbackKeyboard(id, lang) {
+    return {
+      inline_keyboard: [
+        [
+          { text: t(lang, 'fb_helpful'), callback_data: `FB_UP:${id}` },
+          { text: t(lang, 'fb_not_helpful'), callback_data: `FB_DN:${id}` },
+        ],
+      ],
+    };
+  }
+
+  // Explain system prompt plus, when available, the stage-1 keyword
+  // candidates. The block itself instructs the model to judge relevance
+  // (stage 2) before using any candidate.
+  function explainSystemPrompt(lang, questionText) {
+    let prompt = getExplainPrompt(lang);
+    if (learn && questionText) {
+      try {
+        const block = learn.buildCandidateBlock(
+          learn.findCandidates(questionText, lang),
+          lang
+        );
+        if (block) prompt += '\n\n' + block;
+      } catch (e) {
+        console.error('Learn injection failed:', e.message);
+      }
+    }
+    return prompt;
+  }
+
+  // Send an explanation with 👍 👎 feedback buttons attached. The Q&A
+  // pair is held as a pending record and only persisted if the user
+  // actually votes (see learn.vote).
+  async function sendExplainWithFeedback(chatId, uid, lang, question, answer) {
+    let pendingId = null;
+    if (learn) {
+      try {
+        pendingId = learn.registerPending({ ownerUserId: uid, lang, question, answer });
+      } catch (_) {
+        pendingId = null;
+      }
+    }
+    try {
+      return await sendSmart(bot, chatId, cleanMarkdown(answer), {
+        rich: true,
+        reply_markup: pendingId ? feedbackKeyboard(pendingId, lang) : undefined,
+      });
+    } catch (e) {
+      if (pendingId && learn) learn.discardPending(pendingId);
+      throw e;
+    }
+  }
+
   async function handleFollowUp(chatId, question, userId = null) {
     const uid = userId || chatId;
     const lang = getUserLanguage(uid);
@@ -1383,7 +1473,7 @@ function register(bot) {
 
     try {
       const cleanQuestion = (question || '').slice(0, 1500);
-    const reply = await ask(cleanQuestion, getExplainPrompt(lang), {
+    const reply = await ask(cleanQuestion, explainSystemPrompt(lang, cleanQuestion), {
       maxTokens: 3000,
       timeoutMs: 75000,
       history: s.history,
@@ -1398,7 +1488,7 @@ function register(bot) {
       }
       reservationCommitted = true;
       setState(chatId, { state: 'IDLE' });
-      await sendSmart(bot, chatId, cleanMarkdown(reply), { rich: true });
+      await sendExplainWithFeedback(chatId, uid, lang, cleanQuestion, reply);
     } catch (e) {
       if (!reservationCommitted) releaseQuotaReservation(reservation);
       console.error('Follow-up error:', e);
@@ -1486,7 +1576,7 @@ function register(bot) {
             throw new Error('Explain quota reservation could not be committed');
           }
           reservationCommitted = true;
-          await sendSmart(bot, chatId, cleanMarkdown(cached), { rich: true });
+          await sendExplainWithFeedback(chatId, uid, lang, trimmed, cached);
           setState(chatId, { state: 'IDLE', imageBase64: null });
           return;
         }
@@ -1504,7 +1594,7 @@ function register(bot) {
 
       const explanation = await ask(
         prompt,
-        getExplainPrompt(lang),
+        explainSystemPrompt(lang, trimmed),
         { maxTokens, timeoutMs, imageBase64, temperature: 0.2, priority: isPriority(uid), history: getState(chatId).history }
       );
 
@@ -1522,7 +1612,7 @@ function register(bot) {
         throw new Error('Explain quota reservation could not be committed');
       }
       reservationCommitted = true;
-      await sendSmart(bot, chatId, cleanMarkdown(explanation), { rich: true });
+      await sendExplainWithFeedback(chatId, uid, lang, trimmed || userDescriptor, explanation);
       setState(chatId, { state: 'IDLE', imageBase64: null });
     } catch (e) {
       if (!reservationCommitted) releaseQuotaReservation(reservation);
