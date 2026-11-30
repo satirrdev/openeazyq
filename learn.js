@@ -1,6 +1,6 @@
 'use strict';
 
-// learn.js - Learning loop for GampangBot (v1.4.0).
+// learn.js - Learning loop for GampangBot (v1.3.2).
 //
 // The model is never trained. Instead, explanations that users rate
 // helpful are collected as candidate examples, a human admin curates
@@ -452,6 +452,77 @@ function remove(id) {
   return { ok: true };
 }
 
+// ---------------------------------------------------------------------------
+// Phase 2: downvote reasons and user contributions
+// ---------------------------------------------------------------------------
+
+const REASONS = new Set(['singkat', 'sulit', 'salah', 'lain']);
+
+// Attach a one-tap reason to a flagged record. Only the record owner
+// (the user who received and downvoted the explanation) may set it.
+function setReason(id, userId, reason) {
+  if (!isLoopEnabled()) return { ok: false, reason: 'disabled' };
+  if (!REASONS.has(reason)) return { ok: false, reason: 'bad_reason' };
+  syncFromDisk();
+  const record = findRecord(id);
+  if (!record) return { ok: false, reason: 'not_found' };
+  if (String(record.ownerUserId) !== String(userId)) return { ok: false, reason: 'not_owner' };
+  record.reason = reason;
+  save();
+  return { ok: true, record: publicRecord(record) };
+}
+
+// A user-written explanation, submitted via /kontribusi or the
+// "write your version" shortcut after a downvote. Lands as a candidate
+// with source 'contribution'; admin curation still decides its fate.
+function addContribution({ ownerUserId, lang, question, answer }) {
+  if (!isLoopEnabled()) return { ok: false, reason: 'disabled' };
+  init();
+  const q = String(question || '').trim().slice(0, QUESTION_MAX_CHARS);
+  const a = String(answer || '').trim().slice(0, ANSWER_MAX_CHARS);
+  if (!q || !a) return { ok: false, reason: 'empty' };
+  if (state.records.length >= MAX_RECORDS) return { ok: false, reason: 'full' };
+  const record = {
+    id: newId(),
+    kind: 'explain',
+    lang: lang || 'id',
+    question: q,
+    answer: a,
+    keywords: tokenize(q),
+    source: 'contribution',
+    up: 0,
+    down: 0,
+    voters: {},
+    ownerUserId,
+    status: 'candidate',
+    uses: 0,
+    createdAt: Date.now(),
+    approvedAt: null,
+  };
+  state.records.push(record);
+  save();
+  return { ok: true, record: publicRecord(record) };
+}
+
+// Owner/question lookups across the pending map and persisted records,
+// used by the "write your version" callback shortcut.
+function getOwnerId(id) {
+  const pend = pending.get(id);
+  if (pend) return pend.ownerUserId;
+  syncFromDisk();
+  const record = findRecord(id);
+  if (!record) return null;
+  return record.ownerUserId !== undefined ? record.ownerUserId : null;
+}
+
+function getQuestion(id) {
+  const pend = pending.get(id);
+  if (pend) return pend.question;
+  syncFromDisk();
+  const record = findRecord(id);
+  return record ? record.question : null;
+}
+
 // Admin-authored example (source 'admin'), created already approved so a
 // hand-picked model answer can seed the bank before any votes exist.
 function addAdminExample({ question, answer, lang }) {
@@ -496,6 +567,12 @@ module.exports = {
   findCandidates,
   buildCandidateBlock,
   flushOffered,
+  // phase 2
+  setReason,
+  addContribution,
+  getOwnerId,
+  getQuestion,
+  REASONS,
   // panel curation
   listRecords,
   stats,

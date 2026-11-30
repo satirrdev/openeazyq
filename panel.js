@@ -5,7 +5,7 @@ const providers = require('./providers');
 const store = require('./store');
 const backup = require('./backup');
 const bot = require('./bot');
-// Learning loop admin (v1.4.0). Same disable-on-corrupt stance as bot.js.
+// Learning loop admin (v1.3.2). Same disable-on-corrupt stance as bot.js.
 let learn = null;
 try {
   learn = require('./learn');
@@ -1863,7 +1863,7 @@ function getDashboardHtml() {
           '<td>' + (r.up || 0) + '</td>' +
           '<td>' + (r.down || 0) + '</td>' +
           '<td>' + escapeHtml(r.source || 'rating') + '</td>' +
-          '<td>' + escapeHtml(r.status) + '</td>' +
+          '<td>' + escapeHtml(r.status) + (r.reason ? '<br><span style="color: var(--text-muted); font-size: 0.8rem;">alasan: ' + escapeHtml(r.reason) + '</span>' : '') + '</td>' +
           '<td>' + (r.uses || 0) + 'x</td>' +
           '<td style="white-space: nowrap;">' + actions + '</td>' +
           '</tr>';

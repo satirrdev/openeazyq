@@ -1,7 +1,7 @@
 const { ask } = require('./llm');
 const { latexToUnicode } = require('./math');
 const rich = require('./rich');
-// Learning loop (v1.4.0): user-rated explanations become admin-curated
+// Learning loop (v1.3.2): user-rated explanations become admin-curated
 // few-shot examples. A corrupt learn.json disables the loop instead of
 // taking the bot down.
 let learn = null;
@@ -375,6 +375,7 @@ function register(bot) {
     { command: 'redeem', description: 'Redeem a code for Premium / Tukar kode redeem jadi Premium' },
     { command: 'catalog', description: 'Lihat katalog harga Premium' },
     { command: 'referral', description: 'Undang teman & dapat Premium gratis 3 hari' },
+    { command: 'kontribusi', description: 'Kirim penjelasan versi kamu untuk membantu user lain' },
     { command: 'changelog', description: 'Lihat update terbaru GampangBot' },
   ];
   if (typeof bot.setMyCommands === 'function') {
@@ -721,6 +722,31 @@ function register(bot) {
     rich.sendRichOrLegacy(bot, msg.chat.id, t(lang, 'changelog_msg')).catch(() => {});
   });
 
+  bot.onText(/^\/kontribusi(?:@\w+)?$/, (msg) => {
+    const chatId = msg.chat.id;
+    const userId = msg.from ? msg.from.id : chatId;
+    const lang = getUserLanguage(userId);
+    if (!learn || !learn.isLoopEnabled()) {
+      bot.sendMessage(chatId, t(lang, 'contrib_failed'));
+      return;
+    }
+    if (msg.chat.type !== 'private') {
+      bot.sendMessage(chatId, t(lang, 'contrib_private_only'));
+      return;
+    }
+    const s = getState(chatId);
+    if (s.state === 'QUIZ_ACTIVE' || s.state === 'EXPLAIN_ACTIVE' || s.state === 'AWAITING_ANSWER') {
+      bot.sendMessage(chatId, t(lang, 'processing'));
+      return;
+    }
+    setState(chatId, {
+      state: 'CONTRIB_QUESTION',
+      contribQuestion: null,
+      contribOwnerId: userId,
+    });
+    bot.sendMessage(chatId, t(lang, 'contrib_ask_question'));
+  });
+
   bot.onText(/^\/referral(?:@\w+)?$/, (msg) => {
     const userId = msg.from ? msg.from.id : msg.chat.id;
     const lang = getUserLanguage(userId);
@@ -839,7 +865,15 @@ function register(bot) {
   });
 
   bot.on('message', async (msg) => {
-    if (msg.text && msg.text.startsWith('/')) return;
+    if (msg.text && msg.text.startsWith('/')) {
+      // Any command cancels an in-progress contribution draft; the
+      // command itself is handled by its onText handler.
+      const s0 = getState(msg.chat.id);
+      if (s0.state === 'CONTRIB_QUESTION' || s0.state === 'CONTRIB_ANSWER') {
+        setState(msg.chat.id, { state: 'IDLE', contribQuestion: null, contribOwnerId: null });
+      }
+      return;
+    }
 
     const chatId = msg.chat.id;
     const userId = msg.from ? msg.from.id : chatId;
@@ -860,6 +894,46 @@ function register(bot) {
     const docFile = !isImage && msg.document ? msg.document : null;
 
     if (!msg.text && !isImage && !docFile) return;
+
+    // Learning loop contribution draft (Phase 2): while drafting, plain
+    // text belongs to the draft and never reaches material routing.
+    if (s.state === 'CONTRIB_QUESTION' || s.state === 'CONTRIB_ANSWER') {
+      if (String(s.contribOwnerId) !== String(userId)) return;
+      if (!msg.text) {
+        bot.sendMessage(chatId, t(lang, 'contrib_text_only'));
+        return;
+      }
+      const draftText = msg.text.trim();
+      if (s.state === 'CONTRIB_QUESTION') {
+        if (!draftText) {
+          bot.sendMessage(chatId, t(lang, 'contrib_ask_question'));
+          return;
+        }
+        setState(chatId, {
+          state: 'CONTRIB_ANSWER',
+          contribQuestion: draftText.slice(0, 2000),
+        });
+        bot.sendMessage(chatId, t(lang, 'contrib_ask_answer'));
+        return;
+      }
+      const contribQuestion = s.contribQuestion;
+      setState(chatId, { state: 'IDLE', contribQuestion: null, contribOwnerId: null });
+      let saved = false;
+      if (learn && draftText) {
+        try {
+          saved = learn.addContribution({
+            ownerUserId: userId,
+            lang,
+            question: contribQuestion,
+            answer: draftText,
+          }).ok;
+        } catch (e) {
+          console.error('Learn contribution failed:', e.message);
+        }
+      }
+      bot.sendMessage(chatId, t(lang, saved ? 'contrib_thanks' : 'contrib_failed'));
+      return;
+    }
 
     // Check if an AI action is already actively computing for this user
     if (s.state === 'QUIZ_ACTIVE' || s.state === 'EXPLAIN_ACTIVE') {
@@ -1066,10 +1140,81 @@ function register(bot) {
           return;
         }
         await bot.answerCallbackQuery(query.id, { text: t(lang, 'fb_thanks') }).catch(() => {});
+        if (kind === 'down') {
+          // Phase 2: swap in the one-tap reason chips (+ write-yours).
+          await bot.editMessageReplyMarkup(reasonKeyboard(recordId, lang), {
+            chat_id: chatId,
+            message_id: query.message.message_id,
+          }).catch(() => {});
+        } else {
+          await bot.editMessageReplyMarkup(undefined, {
+            chat_id: chatId,
+            message_id: query.message.message_id,
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      // Learning loop: one-tap downvote reason (Phase 2)
+      if (data.startsWith('FB_R:')) {
+        const rest = data.slice(5);
+        const sep = rest.indexOf(':');
+        const reason = sep === -1 ? '' : rest.slice(0, sep);
+        const recordId = sep === -1 ? '' : rest.slice(sep + 1);
+        let result = { ok: false, reason: 'disabled' };
+        if (learn) {
+          try {
+            result = learn.setReason(recordId, userId, reason);
+          } catch (e) {
+            console.error('Learn setReason failed:', e.message);
+          }
+        }
+        if (!result.ok) {
+          const key = result.reason === 'not_owner' ? 'fb_not_yours' : 'fb_expired';
+          await bot.answerCallbackQuery(query.id, { text: t(lang, key) }).catch(() => {});
+          return;
+        }
+        await bot.answerCallbackQuery(query.id, { text: t(lang, 'fb_reason_thanks') }).catch(() => {});
+        await bot.editMessageReplyMarkup(writeYoursKeyboard(recordId, lang), {
+          chat_id: chatId,
+          message_id: query.message.message_id,
+        }).catch(() => {});
+        return;
+      }
+
+      // Learning loop: "write your version" shortcut (Phase 2). Starts
+      // the contribution draft with the question prefilled.
+      if (data.startsWith('FB_W:')) {
+        const recordId = data.slice(5);
+        if (!query.message.chat || query.message.chat.type !== 'private') {
+          await bot.answerCallbackQuery(query.id, { text: t(lang, 'contrib_private_only') }).catch(() => {});
+          return;
+        }
+        let owner = null;
+        let question = null;
+        if (learn) {
+          try {
+            owner = learn.getOwnerId(recordId);
+            question = learn.getQuestion(recordId);
+          } catch (e) {
+            console.error('Learn shortcut lookup failed:', e.message);
+          }
+        }
+        if (owner === null || owner === undefined || String(owner) !== String(userId) || !question) {
+          await bot.answerCallbackQuery(query.id, { text: t(lang, 'fb_not_yours') }).catch(() => {});
+          return;
+        }
+        setState(chatId, {
+          state: 'CONTRIB_ANSWER',
+          contribQuestion: question,
+          contribOwnerId: userId,
+        });
+        await bot.answerCallbackQuery(query.id).catch(() => {});
         await bot.editMessageReplyMarkup(undefined, {
           chat_id: chatId,
           message_id: query.message.message_id,
         }).catch(() => {});
+        bot.sendMessage(chatId, t(lang, 'contrib_ask_answer'));
         return;
       }
 
@@ -1396,7 +1541,7 @@ function register(bot) {
     }
   }
 
-  // --- Learning loop helpers (v1.4.0) -------------------------------------
+  // --- Learning loop helpers (v1.3.2) -------------------------------------
   function feedbackKeyboard(id, lang) {
     return {
       inline_keyboard: [
@@ -1404,6 +1549,32 @@ function register(bot) {
           { text: t(lang, 'fb_helpful'), callback_data: `FB_UP:${id}` },
           { text: t(lang, 'fb_not_helpful'), callback_data: `FB_DN:${id}` },
         ],
+      ],
+    };
+  }
+
+  // After a downvote: one-tap reasons plus the "write your version"
+  // shortcut into the contribution flow (Phase 2).
+  function reasonKeyboard(id, lang) {
+    return {
+      inline_keyboard: [
+        [
+          { text: t(lang, 'fb_r_singkat'), callback_data: `FB_R:singkat:${id}` },
+          { text: t(lang, 'fb_r_sulit'), callback_data: `FB_R:sulit:${id}` },
+        ],
+        [
+          { text: t(lang, 'fb_r_salah'), callback_data: `FB_R:salah:${id}` },
+          { text: t(lang, 'fb_r_lain'), callback_data: `FB_R:lain:${id}` },
+        ],
+        [{ text: t(lang, 'fb_write_yours'), callback_data: `FB_W:${id}` }],
+      ],
+    };
+  }
+
+  function writeYoursKeyboard(id, lang) {
+    return {
+      inline_keyboard: [
+        [{ text: t(lang, 'fb_write_yours'), callback_data: `FB_W:${id}` }],
       ],
     };
   }

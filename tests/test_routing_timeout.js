@@ -1900,7 +1900,7 @@ function registerAllSuites() {
         false,
         'CHOICE_KEYBOARD prompt must be bypassed for follow-up questions'
       );
-      // v1.4.0: the follow-up answer legitimately carries the learning
+      // v1.3.2: the follow-up answer legitimately carries the learning
       // loop feedback keyboard (FB_UP:/FB_DN:); what must stay bypassed
       // is the CHOICE_KEYBOARD.
       const markups = sentMessages

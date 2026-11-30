@@ -88,11 +88,10 @@ const STRINGS = {
       '🎁 Have a promo code? Redeem it with /redeem CODE',
     changelog_msg:
       '## 🆕 GampangBot Updates\n\n' +
-      '### v1.4.0\n' +
+      '### v1.3.2\n' +
       '- 👍 You can now rate every explanation with the 👍 👎 buttons below it. Highly rated explanations are reviewed and used to make future explanations better.\n' +
-      '- ✨ Explanations and quizzes now render as **rich text**: section headings, tables, and quotes make them much easier to read.\n' +
-      '- 🎨 Bot messages like /start, /catalog, /ceklimit, and /referral are now more colorful and neatly structured.\n' +
-      '- 🧮 Math formulas now render as clean LaTeX math.\n\n' +
+      '- 👎 If an explanation misses the mark, tap a reason (too short, hard to follow, not quite right) so the bot knows what to improve.\n' +
+      '- ✍️ Have an easier explanation of your own? Send it with /kontribusi. Approved contributions help the bot teach other users.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
@@ -112,6 +111,18 @@ const STRINGS = {
     fb_thanks: 'Thanks for the feedback!',
     fb_expired: 'This feedback button has expired.',
     fb_not_yours: 'This explanation was not for you.',
+    fb_r_singkat: 'Too short',
+    fb_r_sulit: 'Hard to follow',
+    fb_r_salah: 'Not quite right',
+    fb_r_lain: 'Other',
+    fb_write_yours: '✍️ Write your version',
+    fb_reason_thanks: 'Noted, thanks!',
+    contrib_ask_question: 'Send the question or topic you want to help explain. Send any other command to cancel.',
+    contrib_ask_answer: 'Now send your version of the explanation for that question.',
+    contrib_thanks: 'Thanks! Your explanation is now in the review queue. If it is approved, the bot will use it to help other users.',
+    contrib_failed: 'Sorry, contributions are unavailable right now.',
+    contrib_private_only: 'Please use /kontribusi in a private chat with the bot.',
+    contrib_text_only: 'Please send it as a plain text message.',
     hint_refusal: 'Nope, the question is locked 🔒 Focus on answering what is on screen, you got this! 💪',
     hint_limit_reached: 'Hint limit reached (max 2 per quiz) 🔒 Please choose your answer from the buttons below! 👇',
     ceklimit_title: '📊 *Your Daily Quota Status*',
@@ -212,11 +223,10 @@ const STRINGS = {
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     changelog_msg:
       '## 🆕 Update GampangBot\n\n' +
-      '### v1.4.0\n' +
+      '### v1.3.2\n' +
       '- 👍 Sekarang kamu bisa menilai setiap penjelasan lewat tombol 👍 👎 di bawahnya. Penjelasan dengan nilai bagus akan ditinjau dan dipakai untuk membuat penjelasan berikutnya makin bagus.\n' +
-      '- ✨ Penjelasan dan kuis sekarang tampil **rich text**: ada judul bagian, tabel, dan kutipan, jadi jauh lebih enak dibaca.\n' +
-      '- 🎨 Pesan bot seperti /start, /catalog, /ceklimit, dan /referral sekarang lebih berwarna dan rapi.\n' +
-      '- 🧮 Rumus matematika sekarang tampil sebagai rumus LaTeX yang rapi.\n\n' +
+      '- 👎 Kalau penjelasan kurang pas, pilih alasannya dengan satu ketuk (terlalu singkat, susah dipahami, kurang tepat) supaya bot tahu harus memperbaiki apa.\n' +
+      '- ✍️ Punya penjelasan versi kamu yang lebih gampang dipahami? Kirim lewat /kontribusi. Kontribusi yang disetujui akan dipakai bot untuk membantu user lain.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
@@ -236,6 +246,18 @@ const STRINGS = {
     fb_thanks: 'Makasih buat masukannya!',
     fb_expired: 'Tombol nilai ini sudah kedaluwarsa.',
     fb_not_yours: 'Penjelasan ini bukan buat kamu.',
+    fb_r_singkat: 'Terlalu singkat',
+    fb_r_sulit: 'Susah dipahami',
+    fb_r_salah: 'Kurang tepat',
+    fb_r_lain: 'Lainnya',
+    fb_write_yours: '✍️ Tulis versi kamu',
+    fb_reason_thanks: 'Dicatat, makasih!',
+    contrib_ask_question: 'Kirim soal atau topik yang mau kamu bantu jelaskan. Kirim perintah lain apa pun untuk batal.',
+    contrib_ask_answer: 'Sekarang kirim penjelasan versi kamu untuk soal itu.',
+    contrib_thanks: 'Makasih! Penjelasan kamu masuk antrean tinjauan. Kalau disetujui, bot akan memakainya untuk membantu user lain.',
+    contrib_failed: 'Maaf, kontribusi lagi tidak tersedia saat ini.',
+    contrib_private_only: 'Pakai /kontribusi di chat pribadi dengan bot ya.',
+    contrib_text_only: 'Kirim teksnya sebagai pesan biasa ya.',
     hint_refusal: 'Nope, soalnya udah dikunci 🔒 Fokus jawab yang ada ya, lu pasti bisa! 💪',
     hint_limit_reached: 'Batas petunjuk tercapai (maks 2 per kuis) 🔒 Yuk langsung pilih jawaban di tombol bawah! 👇',
     ceklimit_title: '📊 *Status Kuota Harian Kamu*',

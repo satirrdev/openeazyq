@@ -1,7 +1,13 @@
-# Rancangan: Learning Loop GampangBot (v1.4.0)
+# Rancangan: Learning Loop GampangBot (v1.3.2)
 
-Status: DISETUJUI user 1 Des 2026 (Fase 1) dan SUDAH DIBANGUN sebagai
-v1.4.0 di hari yang sama. Tes: tests/test_learn.js 20/20, full suite hijau.
+Status: DISETUJUI user 1 Des 2026 dan SUDAH DIBANGUN (Fase 1 + Fase 2)
+sebagai v1.3.2 di hari yang sama (penomoran 1.3.2 atas keputusan user;
+sempat tertulis 1.4.0 di draf awal lalu direnumber sebelum rilis).
+Fase 2 mencakup: alasan 👎 satu ketuk (FB_R), pintasan "Tulis versi kamu"
+(FB_W), dan perintah /kontribusi dua langkah (state CONTRIB_QUESTION /
+CONTRIB_ANSWER, khusus chat pribadi, perintah lain membatalkan draf).
+Tes: tests/test_learn.js 26/26, full suite hijau kecuali 3 kegagalan
+safeFetch lama di palner-network (baseline sandbox).
 Menunggu restart server oleh user untuk live.
 Tanggal: 1 Desember 2026.
 

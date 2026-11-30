@@ -1,4 +1,4 @@
-// Tests for the Learning Loop (learn.js, v1.4.0): keyword candidate
+// Tests for the Learning Loop (learn.js, v1.3.2): keyword candidate
 // matching (stage 1), the stage-2 evaluation block, voting rules,
 // curation lifecycle, anonymity on approval, and persistence.
 
@@ -192,6 +192,68 @@ try {
     } finally {
       delete process.env.LEARN_EXAMPLES;
     }
+  });
+
+  // --- Phase 2: downvote reasons ------------------------------------------------
+  const OWNER2 = 333;
+  const flaggedId = learn.registerPending({
+    ownerUserId: OWNER2,
+    lang: 'id',
+    question: 'Jelaskan hukum Newton kedua',
+    answer: 'Hukum kedua Newton berbunyi F sama dengan m dikali a.',
+  });
+  assert.ok(flaggedId);
+  learn.vote(flaggedId, OWNER2, 'down');
+
+  check('reason can only be set by the record owner', () => {
+    const res = learn.setReason(flaggedId, 999, 'singkat');
+    assert.equal(res.ok, false);
+    assert.equal(res.reason, 'not_owner');
+  });
+
+  check('reason must be from the whitelist', () => {
+    const res = learn.setReason(flaggedId, OWNER2, 'ngawur');
+    assert.equal(res.ok, false);
+    assert.equal(res.reason, 'bad_reason');
+  });
+
+  check('a valid reason is stored on the flagged record', () => {
+    const res = learn.setReason(flaggedId, OWNER2, 'singkat');
+    assert.equal(res.ok, true);
+    assert.equal(res.record.reason, 'singkat');
+    const flagged = learn.listRecords('flagged');
+    assert.ok(flagged.some((r) => r.id === flaggedId && r.reason === 'singkat'));
+  });
+
+  check('owner/question lookups serve the write-yours shortcut', () => {
+    assert.equal(learn.getOwnerId(flaggedId), OWNER2);
+    assert.equal(learn.getQuestion(flaggedId), 'Jelaskan hukum Newton kedua');
+    assert.equal(learn.getOwnerId('lx_missing'), null);
+  });
+
+  // --- Phase 2: contributions ------------------------------------------------------
+  check('a contribution lands as a candidate with source contribution', () => {
+    const res = learn.addContribution({
+      ownerUserId: 444,
+      lang: 'id',
+      question: 'Apa itu fotosintesis',
+      answer: 'Fotosintesis adalah cara tumbuhan memasak makanan sendiri memakai cahaya matahari, air, dan karbon dioksida, lalu menghasilkan oksigen.',
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.record.status, 'candidate');
+    assert.equal(res.record.source, 'contribution');
+    // Not injected while still a candidate...
+    const before = learn.findCandidates('Apa itu fotosintesis', 'id');
+    assert.ok(!before.some((r) => r.id === res.record.id));
+    // ...and injected after approval.
+    learn.approve(res.record.id);
+    const after = learn.findCandidates('Apa itu fotosintesis', 'id');
+    assert.ok(after.some((r) => r.id === res.record.id));
+  });
+
+  check('empty contributions are refused', () => {
+    assert.equal(learn.addContribution({ ownerUserId: 1, lang: 'id', question: '', answer: 'x' }).ok, false);
+    assert.equal(learn.addContribution({ ownerUserId: 1, lang: 'id', question: 'x', answer: ' ' }).ok, false);
   });
 
   // --- Persistence ---------------------------------------------------------------

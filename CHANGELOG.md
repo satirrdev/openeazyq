@@ -5,9 +5,11 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-01
+## [1.3.2] - 2026-12-01
 
 ### Added
+- **Downvote reasons (learning loop Phase 2):** After a 👎, the feedback keyboard swaps in one-tap reason chips (too short, hard to follow, not quite right, other); the chosen reason is stored on the flagged record and shown in the panel so recurring complaints form a visible pattern.
+- **User contributions (learning loop Phase 2):** The new `/kontribusi` command runs a two-step draft (question, then the user's own explanation) and files the result as a candidate with source `contribution`. After a downvote, a "write your version" button starts the same draft with the question prefilled. Drafts live only in private chats, any other command cancels them, and admin curation still decides whether a contribution is ever used.
 - **Learning loop (`learn.js`):** Every explanation now carries 👍 / 👎 feedback buttons. A helpful rating stores the question-and-explanation pair as a candidate example; an unhelpful rating flags it for review and it is never used. Nothing reaches the model without admin curation: the panel gains a "Bank Contoh" section (in the Users tab, next to Redeem Codes) where candidates can be approved, edited, rejected, promoted, or deleted, plus a manual-example form that seeds the bank with hand-picked answers and a toggle for the injection itself. Approved examples are anonymous (voter ids and the owner id are discarded at approval).
 - **Two-stage example matching:** When a new explain request arrives, approved examples are pre-filtered by keyword overlap and same language (stage 1, no model cost, at most 3 candidates). The candidates are appended to the explain system prompt inside a block that explicitly instructs the model to judge topic and concept fit itself and to ignore anything that does not truly match (stage 2), so a keyword false positive (e.g. "sel" in biology vs. electrochemistry) cannot contaminate an answer. The block is capped at 1,500 characters.
 - **Guardrails:** Only the user who received an explanation may rate it (one vote per user per record; tapping the other button moves the vote), at most 20 votes per user per day, at most 300 approved and 1,000 total records, answers containing links are flagged in the panel, `LEARN_EXAMPLES=off` disables the whole loop, and a corrupt `learn.json` disables the feature instead of resetting data or crashing the bot.
