@@ -7,11 +7,15 @@ const DAILY_QUIZ_LIMIT = 5;
 const DAILY_EXPLAIN_LIMIT = 15;
 const DAILY_IMAGE_LIMIT = 5;
 const DAILY_FILE_LIMIT = 5;
-// Premium daily caps (user decision, 2 Dec 2026): quiz and explain are
-// NO longer unlimited for Premium. Unlimited quiz/explain is reserved
-// for Priority accounts. Uploads stay capped for every tier.
-const PREMIUM_QUIZ_LIMIT = 750;
+// Weekly quiz/explain caps for paid tiers (user decision, 2 Dec 2026):
+// Premium gets 700 quizzes and 1,000 explanations PER WEEK, Priority
+// gets 4,700 quizzes and 5,000 explanations PER WEEK. No tier is
+// unlimited anymore. Free users keep their daily limits, and uploads
+// stay capped per day for every tier.
+const PREMIUM_QUIZ_LIMIT = 700;
 const PREMIUM_EXPLAIN_LIMIT = 1000;
+const PRIORITY_QUIZ_LIMIT = 4700;
+const PRIORITY_EXPLAIN_LIMIT = 5000;
 const PREMIUM_IMAGE_LIMIT = 25;
 const PREMIUM_FILE_LIMIT = 20;
 const MS_PER_DAY = 86400000;
@@ -232,6 +236,26 @@ function getTodayWIB() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 }
 
+// ISO week key (Monday start) for the current WIB calendar date, e.g.
+// "2026-W49". Weekly premium/priority counters reset when this changes.
+function getWeekKeyWIB() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  const d = new Date(Date.UTC(get('year'), get('month') - 1, get('day')));
+  const dayNum = (d.getUTCDay() + 6) % 7; // Monday = 0
+  d.setUTCDate(d.getUTCDate() - dayNum + 3); // Thursday of this week
+  const firstThursday = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  const firstDayNum = (firstThursday.getUTCDay() + 6) % 7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate() - firstDayNum + 3);
+  const week = 1 + Math.round((d - firstThursday) / (7 * 86400000));
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
 function getUser(userId) {
   syncUsersFromDisk();
   const id = String(userId);
@@ -261,7 +285,18 @@ function getUser(userId) {
     saveUsers();
   }
 
+  // Weekly rollover for the paid-tier quiz/explain counters.
+  const weekKey = getWeekKeyWIB();
+  if (users[id].quotaWeekKey !== weekKey) {
+    users[id].quizWeekCount = 0;
+    users[id].explainWeekCount = 0;
+    users[id].quotaWeekKey = weekKey;
+    saveUsers();
+  }
+
   // Defensive defaults for existing user records
+  if (typeof users[id].quizWeekCount !== 'number') users[id].quizWeekCount = 0;
+  if (typeof users[id].explainWeekCount !== 'number') users[id].explainWeekCount = 0;
   if (typeof users[id].explainCount !== 'number') users[id].explainCount = 0;
   if (typeof users[id].imageCount !== 'number') users[id].imageCount = 0;
   if (typeof users[id].fileCount !== 'number') users[id].fileCount = 0;
@@ -304,35 +339,42 @@ function releaseQuota(userId, type = 'quiz') {
   }
 }
 
-// Effective quiz/explain ceiling per tier: Priority is unlimited,
-// Premium uses the premium caps, everyone else uses the configured
-// (global or per-user custom) free limits.
-function effectiveQuizLimit(userId, user) {
-  if (isPriority(userId)) return Infinity;
-  const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
-  if (isPremium) return PREMIUM_QUIZ_LIMIT;
-  return getQuizLimit(userId);
+// Quiz/explain allowance per tier. Paid tiers are governed by the
+// WEEKLY counters and caps; free users by the daily counters and the
+// configured (global or per-user custom) limits, which may be Infinity
+// when an admin sets a free limit to "unlimited".
+function quizAllowance(userId, user) {
+  if (isPriority(userId)) {
+    return { limit: PRIORITY_QUIZ_LIMIT, used: user.quizWeekCount || 0, period: 'week' };
+  }
+  if (typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now()) {
+    return { limit: PREMIUM_QUIZ_LIMIT, used: user.quizWeekCount || 0, period: 'week' };
+  }
+  return { limit: getQuizLimit(userId), used: user.quizCount, period: 'day' };
 }
 
-function effectiveExplainLimit(userId, user) {
-  if (isPriority(userId)) return Infinity;
-  const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
-  if (isPremium) return PREMIUM_EXPLAIN_LIMIT;
-  return getExplainLimit(userId);
+function explainAllowance(userId, user) {
+  if (isPriority(userId)) {
+    return { limit: PRIORITY_EXPLAIN_LIMIT, used: user.explainWeekCount || 0, period: 'week' };
+  }
+  if (typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now()) {
+    return { limit: PREMIUM_EXPLAIN_LIMIT, used: user.explainWeekCount || 0, period: 'week' };
+  }
+  return { limit: getExplainLimit(userId), used: user.explainCount, period: 'day' };
 }
 
 function canTakeQuiz(userId) {
   const user = getUser(userId);
-  const limit = effectiveQuizLimit(userId, user);
+  const allowance = quizAllowance(userId, user);
   const inFlight = pendingQuiz.get(String(userId)) || 0;
-  return limit === Infinity || (user.quizCount + inFlight) < limit;
+  return allowance.limit === Infinity || (allowance.used + inFlight) < allowance.limit;
 }
 
 function canExplain(userId) {
   const user = getUser(userId);
-  const limit = effectiveExplainLimit(userId, user);
+  const allowance = explainAllowance(userId, user);
   const inFlight = pendingExplain.get(String(userId)) || 0;
-  return limit === Infinity || (user.explainCount + inFlight) < limit;
+  return allowance.limit === Infinity || (allowance.used + inFlight) < allowance.limit;
 }
 
 function canUploadImage(userId) {
@@ -398,6 +440,12 @@ function commitQuotaReservation(token) {
         : 'imageCount';
   const previousCount = user[field];
   user[field] = (Number.isFinite(previousCount) ? previousCount : 0) + 1;
+  // Quiz/explain usage also feeds the weekly paid-tier counters.
+  if (reservation.type === 'quiz') {
+    user.quizWeekCount = (Number.isFinite(user.quizWeekCount) ? user.quizWeekCount : 0) + 1;
+  } else if (reservation.type === 'explain') {
+    user.explainWeekCount = (Number.isFinite(user.explainWeekCount) ? user.explainWeekCount : 0) + 1;
+  }
   user.lastQuizDate = getTodayWIB();
 
   try {
@@ -429,6 +477,7 @@ function recordQuizUsage(userId) {
   releaseQuota(userId, 'quiz');
   const user = getUser(userId);
   user.quizCount += 1;
+  user.quizWeekCount = (Number.isFinite(user.quizWeekCount) ? user.quizWeekCount : 0) + 1;
   user.lastQuizDate = getTodayWIB();
   saveUsers();
   return user;
@@ -438,6 +487,7 @@ function recordExplainUsage(userId) {
   releaseQuota(userId, 'explain');
   const user = getUser(userId);
   user.explainCount += 1;
+  user.explainWeekCount = (Number.isFinite(user.explainWeekCount) ? user.explainWeekCount : 0) + 1;
   user.lastQuizDate = getTodayWIB();
   saveUsers();
   return user;
@@ -742,8 +792,10 @@ function resetUserQuota(userId, type = 'all') {
 
   if (targetType === 'quiz') {
     user.quizCount = 0;
+    user.quizWeekCount = 0;
   } else if (targetType === 'explain') {
     user.explainCount = 0;
+    user.explainWeekCount = 0;
   } else if (targetType === 'image') {
     user.imageCount = 0;
   } else if (targetType === 'file') {
@@ -751,6 +803,8 @@ function resetUserQuota(userId, type = 'all') {
   } else {
     user.quizCount = 0;
     user.explainCount = 0;
+    user.quizWeekCount = 0;
+    user.explainWeekCount = 0;
     user.imageCount = 0;
     user.fileCount = 0;
   }
@@ -782,8 +836,8 @@ function getAllUsers() {
       ? d.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })
       : null;
 
-    const quizLimit = effectiveQuizLimit(id, user);
-    const explainLimit = effectiveExplainLimit(id, user);
+    const quizLimit = quizAllowance(id, user).limit;
+    const explainLimit = explainAllowance(id, user).limit;
     const imageLimit = isPremium ? PREMIUM_IMAGE_LIMIT : getImageLimit(id);
     const fileLimit = isPremium ? PREMIUM_FILE_LIMIT : getFileLimit(id);
 
@@ -812,34 +866,36 @@ function getAllUsers() {
 function getUserQuota(userId) {
   const user = getUser(userId);
   const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
-  const quizLimit = effectiveQuizLimit(userId, user);
-  const explainLimit = effectiveExplainLimit(userId, user);
+  const quizA = quizAllowance(userId, user);
+  const explainA = explainAllowance(userId, user);
   // Uploads stay capped for everyone: free users use the configured limits,
   // premium users get the higher premium caps instead of unlimited uploads.
   const imageLimit = isPremium ? PREMIUM_IMAGE_LIMIT : getImageLimit(userId);
   const fileLimit = isPremium ? PREMIUM_FILE_LIMIT : getFileLimit(userId);
   const fileCount = typeof user.fileCount === 'number' ? user.fileCount : 0;
 
-  const remainingQuiz = quizLimit === Infinity ? Infinity : Math.max(0, quizLimit - user.quizCount);
-  const remainingExplain = explainLimit === Infinity ? Infinity : Math.max(0, explainLimit - user.explainCount);
+  const remainingQuiz = quizA.limit === Infinity ? Infinity : Math.max(0, quizA.limit - quizA.used);
+  const remainingExplain = explainA.limit === Infinity ? Infinity : Math.max(0, explainA.limit - explainA.used);
   const remainingImage = imageLimit === Infinity ? Infinity : Math.max(0, imageLimit - user.imageCount);
   const remainingFile = fileLimit === Infinity ? Infinity : Math.max(0, fileLimit - fileCount);
   return {
     isPremium,
     isPriority: user.priorityManual === true || (typeof user.priorityUntil === 'number' && user.priorityUntil > Date.now()),
     premiumUntil: user.premiumUntil,
-    used: user.quizCount,
-    total: quizLimit === Infinity ? Infinity : quizLimit,
+    used: quizA.used,
+    total: quizA.limit === Infinity ? Infinity : quizA.limit,
     remaining: remainingQuiz,
     quiz: {
-      used: user.quizCount,
-      total: quizLimit === Infinity ? Infinity : quizLimit,
+      used: quizA.used,
+      total: quizA.limit === Infinity ? Infinity : quizA.limit,
       remaining: remainingQuiz,
+      period: quizA.period,
     },
     explain: {
-      used: user.explainCount,
-      total: explainLimit === Infinity ? Infinity : explainLimit,
+      used: explainA.used,
+      total: explainA.limit === Infinity ? Infinity : explainA.limit,
       remaining: remainingExplain,
+      period: explainA.period,
     },
     image: {
       used: user.imageCount,
@@ -863,6 +919,9 @@ module.exports = {
   PREMIUM_FILE_LIMIT,
   PREMIUM_QUIZ_LIMIT,
   PREMIUM_EXPLAIN_LIMIT,
+  PRIORITY_QUIZ_LIMIT,
+  PRIORITY_EXPLAIN_LIMIT,
+  getWeekKeyWIB,
   getGlobalLimits,
   setGlobalLimits,
   setUserLimits,

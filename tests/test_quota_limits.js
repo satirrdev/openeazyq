@@ -460,7 +460,7 @@ function registerAllSuites() {
       );
     });
 
-    test('3.3 Premium users can take quizzes up to the 750 daily cap (not unlimited)', () => {
+    test('3.3 Premium users are capped weekly: 700 quizzes and 1,000 explanations', () => {
       const userId = 'user_prem_unlimited_' + Date.now();
       store.upgradeUser(userId, 30);
 
@@ -469,23 +469,43 @@ function registerAllSuites() {
         store.recordQuizUsage(userId);
       }
 
-      assert.strictEqual(store.getUser(userId).quizCount, 15);
+      assert.strictEqual(store.getUser(userId).quizWeekCount, 15);
       assert.strictEqual(store.canTakeQuiz(userId), true, 'Must remain true after 15 uses');
 
       const user = store.getUser(userId);
-      user.quizCount = 749;
-      assert.strictEqual(store.canTakeQuiz(userId), true, '750th quiz must be allowed');
-      user.quizCount = 750;
-      assert.strictEqual(store.canTakeQuiz(userId), false, '751st quiz must be blocked for Premium');
-      user.explainCount = 999;
-      assert.strictEqual(store.canExplain(userId), true, '1000th explanation must be allowed');
-      user.explainCount = 1000;
-      assert.strictEqual(store.canExplain(userId), false, '1001st explanation must be blocked for Premium');
+      user.quizWeekCount = 699;
+      assert.strictEqual(store.canTakeQuiz(userId), true, '700th weekly quiz must be allowed');
+      user.quizWeekCount = 700;
+      assert.strictEqual(store.canTakeQuiz(userId), false, '701st weekly quiz must be blocked for Premium');
+      user.explainWeekCount = 999;
+      assert.strictEqual(store.canExplain(userId), true, '1000th weekly explanation must be allowed');
+      user.explainWeekCount = 1000;
+      assert.strictEqual(store.canExplain(userId), false, '1001st weekly explanation must be blocked for Premium');
 
-      // Priority lifts both caps entirely.
+      // Priority has higher weekly caps, but is NOT unlimited either.
       store.setPriority(userId, true);
-      assert.strictEqual(store.canTakeQuiz(userId), true, 'Priority quiz must be unlimited');
-      assert.strictEqual(store.canExplain(userId), true, 'Priority explain must be unlimited');
+      user.quizWeekCount = 4699;
+      assert.strictEqual(store.canTakeQuiz(userId), true, '4700th weekly quiz must be allowed for Priority');
+      user.quizWeekCount = 4700;
+      assert.strictEqual(store.canTakeQuiz(userId), false, '4701st weekly quiz must be blocked for Priority');
+      user.explainWeekCount = 4999;
+      assert.strictEqual(store.canExplain(userId), true, '5000th weekly explanation must be allowed for Priority');
+      user.explainWeekCount = 5000;
+      assert.strictEqual(store.canExplain(userId), false, '5001st weekly explanation must be blocked for Priority');
+    });
+
+    test('3.3b Weekly counters reset when the week rolls over', () => {
+      const userId = 'user_week_rollover_' + Date.now();
+      store.upgradeUser(userId, 30);
+      const user = store.getUser(userId);
+      user.quizWeekCount = 700;
+      user.explainWeekCount = 1000;
+      user.quotaWeekKey = '2000-W01';
+      assert.strictEqual(store.canTakeQuiz(userId), true, 'stale week key must reset the weekly quiz counter');
+      assert.strictEqual(store.canExplain(userId), true, 'stale week key must reset the weekly explain counter');
+      assert.strictEqual(store.getUser(userId).quizWeekCount, 0);
+      assert.strictEqual(store.getUser(userId).explainWeekCount, 0);
+      assert.strictEqual(store.getUser(userId).quotaWeekKey, store.getWeekKeyWIB());
     });
 
     test('3.4 Accumulative premium: upgrading active premium user adds days * 86400000 to existing premiumUntil', () => {
@@ -1157,8 +1177,8 @@ function registerAllSuites() {
         used: 0,
         total: 5,
         remaining: 5,
-        quiz: { used: 0, total: 5, remaining: 5 },
-        explain: { used: 0, total: 15, remaining: 15 },
+        quiz: { used: 0, total: 5, remaining: 5, period: 'day' },
+        explain: { used: 0, total: 15, remaining: 15, period: 'day' },
         image: { used: 0, total: 5, remaining: 5 },
         file: { used: 0, total: 5, remaining: 5 },
       });
@@ -1174,8 +1194,8 @@ function registerAllSuites() {
         used: 2,
         total: 5,
         remaining: 3,
-        quiz: { used: 2, total: 5, remaining: 3 },
-        explain: { used: 0, total: 15, remaining: 15 },
+        quiz: { used: 2, total: 5, remaining: 3, period: 'day' },
+        explain: { used: 0, total: 15, remaining: 15, period: 'day' },
         image: { used: 0, total: 5, remaining: 5 },
         file: { used: 0, total: 5, remaining: 5 },
       });
@@ -1192,8 +1212,8 @@ function registerAllSuites() {
         used: 5,
         total: 5,
         remaining: 0,
-        quiz: { used: 5, total: 5, remaining: 0 },
-        explain: { used: 0, total: 15, remaining: 15 },
+        quiz: { used: 5, total: 5, remaining: 0, period: 'day' },
+        explain: { used: 0, total: 15, remaining: 15, period: 'day' },
         image: { used: 0, total: 5, remaining: 5 },
         file: { used: 0, total: 5, remaining: 5 },
       });
@@ -1205,11 +1225,12 @@ function registerAllSuites() {
       assert.strictEqual(quotaPrem.isPremium, true);
       assert.ok(quotaPrem.premiumUntil > Date.now());
       assert.strictEqual(quotaPrem.used, 1);
-      // Premium is capped since 1.3.2: 750 quizzes / 1,000 explanations.
-      assert.strictEqual(quotaPrem.total, 750);
-      assert.strictEqual(quotaPrem.remaining, 749);
-      assert.strictEqual(quotaPrem.quiz.total, 750);
-      assert.strictEqual(quotaPrem.quiz.remaining, 749);
+      // Paid tiers are weekly-capped since 1.3.2: Premium 700 / 1,000.
+      assert.strictEqual(quotaPrem.total, 700);
+      assert.strictEqual(quotaPrem.remaining, 699);
+      assert.strictEqual(quotaPrem.quiz.total, 700);
+      assert.strictEqual(quotaPrem.quiz.remaining, 699);
+      assert.strictEqual(quotaPrem.quiz.period, 'week');
       assert.strictEqual(quotaPrem.explain.total, 1000);
       assert.strictEqual(quotaPrem.explain.remaining, 1000);
       assert.strictEqual(quotaPrem.image.total, 25);
@@ -1217,16 +1238,16 @@ function registerAllSuites() {
       assert.strictEqual(quotaPrem.file.total, 20);
       assert.strictEqual(quotaPrem.file.remaining, 20);
 
-      // Priority is the unlimited tier.
+      // Priority: higher weekly caps (4,700 / 5,000), not unlimited.
       const priorityUserId = 'user_quota_prio_' + Date.now();
       store.upgradeUser(priorityUserId, 7);
       store.setPriority(priorityUserId, true);
       const quotaPrio = store.getUserQuota(priorityUserId);
       assert.strictEqual(quotaPrio.isPriority, true);
-      assert.strictEqual(quotaPrio.quiz.total, Infinity);
-      assert.strictEqual(quotaPrio.quiz.remaining, Infinity);
-      assert.strictEqual(quotaPrio.explain.total, Infinity);
-      assert.strictEqual(quotaPrio.explain.remaining, Infinity);
+      assert.strictEqual(quotaPrio.quiz.total, 4700);
+      assert.strictEqual(quotaPrio.quiz.remaining, 4700);
+      assert.strictEqual(quotaPrio.explain.total, 5000);
+      assert.strictEqual(quotaPrio.explain.remaining, 5000);
       assert.strictEqual(quotaPrio.image.total, 25, 'uploads stay capped even for Priority');
     });
 
@@ -1347,12 +1368,12 @@ function registerAllSuites() {
       const msg = sentMessages[0];
       assert.strictEqual(msg.chatId, chatId);
       assert.ok(
-        msg.text.includes('⭐ Premium (750 Kuis & 1.000 Penjelasan/hari, 25 gambar & 20 file/hari)') ||
-        msg.text.includes('⭐ Premium (750 Quizzes & 1,000 Explanations/day, 25 images & 20 files/day)'),
+        msg.text.includes('⭐ Premium (700 Kuis & 1.000 Penjelasan/minggu, 25 gambar & 20 file/hari)') ||
+        msg.text.includes('⭐ Premium (700 Quizzes & 1,000 Explanations/week, 25 images & 20 files/day)'),
         `Expected premium status label, got: ${msg.text}`
       );
       assert.ok(
-        msg.text.includes('750/750') || msg.text.includes('749/750'),
+        msg.text.includes('700/700') || msg.text.includes('699/700'),
         `Expected premium quiz remaining line, got: ${msg.text}`
       );
       assert.ok(msg.text.includes('WIB'), `Expected WIB timezone indicator, got: ${msg.text}`);
