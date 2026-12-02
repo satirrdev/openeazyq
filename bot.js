@@ -230,6 +230,20 @@ function splitIntoChunks(text, maxLen = 4000) {
   return chunks;
 }
 
+// Quota-exhausted message picker: a Premium user who hits the premium
+// quiz/explain caps (750 / 1,000 per day) gets the premium wording
+// (reset time + Priority upsell) instead of the free upsell. Priority
+// users are unlimited and never reach either message.
+function exhaustedText(lang, kind, userId) {
+  try {
+    const q = getUserQuota(userId);
+    if (q && q.isPremium && !q.isPriority) {
+      return t(lang, `quota_${kind}_exhausted_premium`);
+    }
+  } catch (_) {}
+  return t(lang, `quota_${kind}_exhausted`);
+}
+
 async function sendChunk(bot, chatId, text, opts = {}) {
   try {
     return await bot.sendMessage(chatId, text, { ...opts, parse_mode: 'Markdown' });
@@ -420,7 +434,7 @@ function register(bot) {
     if (!canTakeQuiz(userId)) {
       bot.sendMessage(
         chatId,
-        t(lang, 'quota_quiz_exhausted')
+        exhaustedText(lang, 'quiz', userId)
       );
       return;
     }
@@ -495,7 +509,7 @@ function register(bot) {
     if (!canExplain(userId)) {
       bot.sendMessage(
         chatId,
-        t(lang, 'quota_explain_exhausted')
+        exhaustedText(lang, 'explain', userId)
       );
       return;
     }
@@ -621,16 +635,36 @@ function register(bot) {
       });
       const premiumImageDisplay = quota.image ? `${quota.image.remaining}/${quota.image.total}` : '25/25';
       const premiumFileDisplay = quota.file ? `${quota.file.remaining}/${quota.file.total}` : '20/20';
+      if (quota.isPriority) {
+        // Priority: quiz & explain are unlimited, only uploads are capped.
+        await sendSmart(
+          bot,
+          msg.chat.id,
+          `${t(lang, 'ceklimit_title')}\n\n` +
+          `${t(lang, 'ceklimit_status_priority')}\n` +
+          `${t(lang, 'ceklimit_expires', { date: expiryDate })} WIB\n` +
+          `${t(lang, 'ceklimit_image', { used: premiumImageDisplay })}\n` +
+          `${t(lang, 'ceklimit_file', { used: premiumFileDisplay })}\n` +
+          `${t(lang, 'ceklimit_reset')}\n\n` +
+          `${lang === 'id' ? 'Gaskeun latihan sepuasnya tanpa batas harian! 🚀' : 'Enjoy unlimited practice without daily limits! 🚀'}`,
+          { rich: true }
+        );
+        return;
+      }
+      // Premium: quiz & explain have high daily caps (750 / 1,000).
+      const premiumQuizDisplay = quota.quiz ? `${quota.quiz.remaining}/${quota.quiz.total}` : '750/750';
+      const premiumExplainDisplay = quota.explain ? `${quota.explain.remaining}/${quota.explain.total}` : '1000/1000';
       await sendSmart(
         bot,
         msg.chat.id,
         `${t(lang, 'ceklimit_title')}\n\n` +
-        `${t(lang, quota.isPriority ? 'ceklimit_status_priority' : 'ceklimit_status_premium')}\n` +
+        `${t(lang, 'ceklimit_status_premium')}\n` +
         `${t(lang, 'ceklimit_expires', { date: expiryDate })} WIB\n` +
+        `${t(lang, 'ceklimit_quiz', { used: premiumQuizDisplay })}\n` +
+        `${t(lang, 'ceklimit_explain', { used: premiumExplainDisplay })}\n` +
         `${t(lang, 'ceklimit_image', { used: premiumImageDisplay })}\n` +
         `${t(lang, 'ceklimit_file', { used: premiumFileDisplay })}\n` +
-        `${t(lang, 'ceklimit_reset')}\n\n` +
-        `${lang === 'id' ? 'Gaskeun latihan sepuasnya tanpa batas harian! 🚀' : 'Enjoy unlimited practice without daily limits! 🚀'}`,
+        `${t(lang, 'ceklimit_reset')}`,
         { rich: true }
       );
       return;
@@ -660,7 +694,7 @@ function register(bot) {
       `${t(lang, 'ceklimit_reset')}\n\n`;
 
     if (quizRemaining === 0) {
-      text += t(lang, 'quota_quiz_exhausted');
+      text += exhaustedText(lang, 'quiz', userId);
     } else {
       text += lang === 'id' ? 'Kirim catatan atau materi kamu ke sini buat mulai kuis! 🚀' : 'Send your notes or study material here to start a quiz! 🚀';
     }
@@ -1045,7 +1079,7 @@ function register(bot) {
       if (!canExplain(userId)) {
         bot.sendMessage(
           chatId,
-          t(lang, 'quota_explain_exhausted')
+          exhaustedText(lang, 'explain', userId)
         );
         return;
       }
@@ -1238,7 +1272,7 @@ function register(bot) {
           }).catch(() => {});
           bot.sendMessage(
             chatId,
-            t(lang, 'quota_quiz_exhausted')
+            exhaustedText(lang, 'quiz', userId)
           );
           return;
         }
@@ -1251,7 +1285,7 @@ function register(bot) {
           }).catch(() => {});
           bot.sendMessage(
             chatId,
-            t(lang, 'quota_explain_exhausted')
+            exhaustedText(lang, 'explain', userId)
           );
           return;
         }
@@ -1627,7 +1661,7 @@ function register(bot) {
     if (!canExplain(uid)) {
       bot.sendMessage(
         chatId,
-        t(lang, 'quota_explain_exhausted')
+        exhaustedText(lang, 'explain', uid)
       );
       return;
     }
@@ -1635,7 +1669,7 @@ function register(bot) {
     const s = getState(chatId);
     const reservation = tryReserveQuota(uid, 'explain');
     if (!reservation) {
-      bot.sendMessage(chatId, t(lang, 'quota_explain_exhausted'));
+      bot.sendMessage(chatId, exhaustedText(lang, 'explain', uid));
       return;
     }
     let reservationCommitted = false;
@@ -1676,7 +1710,7 @@ function register(bot) {
     const s = getState(chatId);
     const reservation = tryReserveQuota(uid, 'quiz');
     if (!reservation) {
-      bot.sendMessage(chatId, t(lang, 'quota_quiz_exhausted'));
+      bot.sendMessage(chatId, exhaustedText(lang, 'quiz', uid));
       return;
     }
     let reservationCommitted = false;
@@ -1721,7 +1755,7 @@ function register(bot) {
     const lang = getUserLanguage(uid);
     const reservation = tryReserveQuota(uid, 'explain');
     if (!reservation) {
-      bot.sendMessage(chatId, t(lang, 'quota_explain_exhausted'));
+      bot.sendMessage(chatId, exhaustedText(lang, 'explain', uid));
       return;
     }
     let reservationCommitted = false;

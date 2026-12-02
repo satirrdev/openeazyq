@@ -48,13 +48,17 @@ const STRINGS = {
       'Your Premium image upload limit (25 per day) is reached. It resets at 00:00 WIB!',
     quota_file_exhausted_premium:
       'Your Premium file upload limit (20 per day) is reached. It resets at 00:00 WIB!',
+    quota_quiz_exhausted_premium:
+      'Your Premium quiz limit (750 per day) is reached. It resets at 00:00 WIB! Want unlimited? The 90-day Priority package has no quiz or explanation limits, chat @satirvx',
+    quota_explain_exhausted_premium:
+      'Your Premium explanation limit (1,000 per day) is reached. It resets at 00:00 WIB! Want unlimited? The 90-day Priority package has no quiz or explanation limits, chat @satirvx',
     ai_busy: 'AI server is currently busy. Please try resending your material shortly.',
     iduser_msg:
       'Your Telegram ID is:\n`{userId}`\n\nSend this ID to owner @satirvx to upgrade your account to Premium ⭐',
     redeem_usage:
       '🎁 To redeem a code, type: `/redeem YOURCODE`\nExample: `/redeem PROMO7`',
     redeem_success:
-      '🎉 Redeem successful! You got *{days} days* of Premium ⭐\nYour Premium is active until: {date} WIB\nEnjoy unlimited quizzes, explanations, & images! 🚀',
+      '🎉 Redeem successful! You got *{days} days* of Premium ⭐\nYour Premium is active until: {date} WIB\nEnjoy 750 quizzes & 1,000 explanations every day! 🚀',
     redeem_not_found:
       '❌ Hmm, that redeem code was not found. Double-check the code spelling and try again!',
     redeem_expired:
@@ -82,8 +86,8 @@ const STRINGS = {
       '| **7 Days** | Rp10.000 | Trying it out, or exam week |\n' +
       '| **30 Days** | Rp29.000 | A full month of exam season |\n' +
       '| **90 Days** | Rp59.000 | A full semester, big exam prep |\n\n' +
-      'Every package includes **unlimited Quizzes & Explanations**, image uploads up to **25/day** & file uploads up to **20/day**.\n\n' +
-      'The 30-day package **saves Rp11.000** versus buying the weekly package 4 times. The 90-day package adds **priority queue** when the server is busy, **early access to new features**, and a **Priority label** on your account.\n\n' +
+      'Every package includes **750 Quizzes & 1,000 Explanations per day**, image uploads up to **25/day** & file uploads up to **20/day**.\n\n' +
+      'The 30-day package **saves Rp11.000** versus buying the weekly package 4 times. The 90-day package adds **priority queue** when the server is busy, **early access to new features**, and a **Priority label** on your account, and Priority accounts get **unlimited Quizzes & Explanations**.\n\n' +
       '> 📌 **How to buy:** type /iduser, chat the owner @satirvx, send your ID and pick a package, pay as the owner directs, and your account is upgraded right away.\n\n' +
       '🎁 Have a promo code? Redeem it with /redeem CODE',
     changelog_msg:
@@ -91,7 +95,8 @@ const STRINGS = {
       '### v1.3.2\n' +
       '- 👍 You can now rate every explanation with the 👍 👎 buttons below it. Highly rated explanations are reviewed and used to make future explanations better.\n' +
       '- 👎 If an explanation misses the mark, tap a reason (too short, hard to follow, not quite right) so the bot knows what to improve.\n' +
-      '- ✍️ Have an easier explanation of your own? Send it with /kontribusi. Approved contributions help the bot teach other users.\n\n' +
+      '- ✍️ Have an easier explanation of your own? Send it with /kontribusi. Approved contributions help the bot teach other users.\n' +
+      '- ⭐ Premium limits adjusted: **750 quizzes & 1,000 explanations per day**. The 90-day Priority package keeps **unlimited** quizzes and explanations.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
@@ -132,8 +137,8 @@ const STRINGS = {
     ceklimit_file: '• File Upload: *{used}*',
     ceklimit_reset: 'Resets daily at 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
-    ceklimit_status_premium: 'Status: ⭐ Premium (Unlimited Quiz & Explanations, 25 images & 20 files/day)',
-    ceklimit_status_priority: 'Status: ⭐ Premium Priority (priority queue & early access to new features)',
+    ceklimit_status_premium: 'Status: ⭐ Premium (750 Quizzes & 1,000 Explanations/day, 25 images & 20 files/day)',
+    ceklimit_status_priority: 'Status: ⭐ Premium Priority (Unlimited Quiz & Explanations, priority queue & early access to new features)',
     ceklimit_expires: 'Active until: {date}',
     ceklimit_exhausted_suffix: ' (Exhausted)',
     empty_quiz_prompt:
@@ -183,13 +188,17 @@ const STRINGS = {
       'Limit upload gambar Premium kamu (25 per hari) sudah habis. Reset lagi jam 00:00 WIB ya!',
     quota_file_exhausted_premium:
       'Limit upload file Premium kamu (20 per hari) sudah habis. Reset lagi jam 00:00 WIB ya!',
+    quota_quiz_exhausted_premium:
+      'Limit kuis Premium kamu (750 per hari) sudah habis. Reset lagi jam 00:00 WIB ya! Mau tanpa batas? Paket Prioritas 90 hari tidak punya batas kuis dan penjelasan, chat @satirvx',
+    quota_explain_exhausted_premium:
+      'Limit penjelasan Premium kamu (1.000 per hari) sudah habis. Reset lagi jam 00:00 WIB ya! Mau tanpa batas? Paket Prioritas 90 hari tidak punya batas kuis dan penjelasan, chat @satirvx',
     ai_busy: 'Server AI lagi sibuk nih, coba kirim ulang materi lu bentar lagi ya.',
     iduser_msg:
       'ID Telegram kamu adalah:\n`{userId}`\n\nKirimkan ID ini ke owner @satirvx untuk proses upgrade akun ke Premium ⭐',
     redeem_usage:
       '🎁 Buat tukar kode redeem, ketik: `/redeem KODEKAMU`\nContoh: `/redeem PROMO7`',
     redeem_success:
-      '🎉 Redeem berhasil! Kamu dapet Premium *{days} hari* ⭐\nPremium kamu aktif sampai: {date} WIB\nGas latihan sepuasnya tanpa batas harian! 🚀',
+      '🎉 Redeem berhasil! Kamu dapet Premium *{days} hari* ⭐\nPremium kamu aktif sampai: {date} WIB\nGas latihan dengan 750 kuis & 1.000 penjelasan tiap hari! 🚀',
     redeem_not_found:
       '❌ Hmm, kode redeem-nya nggak ketemu. Cek lagi ejaan kodenya ya!',
     redeem_expired:
@@ -217,8 +226,8 @@ const STRINGS = {
       '| **7 Hari** | Rp10.000 | Coba dulu, atau pas minggu ulangan |\n' +
       '| **30 Hari** | Rp29.000 | Musim ujian sebulan penuh |\n' +
       '| **90 Hari** | Rp59.000 | Satu semester penuh, persiapan ujian besar |\n\n' +
-      'Semua paket dapat **Quiz & Penjelasan tanpa batas**, upload gambar maks **25/hari** & file maks **20/hari**.\n\n' +
-      'Paket 30 hari **hemat Rp11.000** dibanding beli mingguan 4 kali. Paket 90 hari dapat bonus **antrean prioritas** saat server sibuk, **coba fitur baru duluan**, dan **label Prioritas** di akunmu.\n\n' +
+      'Semua paket dapat **750 Kuis & 1.000 Penjelasan per hari**, upload gambar maks **25/hari** & file maks **20/hari**.\n\n' +
+      'Paket 30 hari **hemat Rp11.000** dibanding beli mingguan 4 kali. Paket 90 hari dapat bonus **antrean prioritas** saat server sibuk, **coba fitur baru duluan**, dan **label Prioritas** di akunmu, dan akun Prioritas dapat **Kuis & Penjelasan tanpa batas**.\n\n' +
       '> 📌 **Cara beli:** ketik /iduser, chat owner @satirvx, kirim ID dan pilih paket, bayar sesuai arahan owner, akunmu langsung di-upgrade.\n\n' +
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     changelog_msg:
@@ -226,7 +235,8 @@ const STRINGS = {
       '### v1.3.2\n' +
       '- 👍 Sekarang kamu bisa menilai setiap penjelasan lewat tombol 👍 👎 di bawahnya. Penjelasan dengan nilai bagus akan ditinjau dan dipakai untuk membuat penjelasan berikutnya makin bagus.\n' +
       '- 👎 Kalau penjelasan kurang pas, pilih alasannya dengan satu ketuk (terlalu singkat, susah dipahami, kurang tepat) supaya bot tahu harus memperbaiki apa.\n' +
-      '- ✍️ Punya penjelasan versi kamu yang lebih gampang dipahami? Kirim lewat /kontribusi. Kontribusi yang disetujui akan dipakai bot untuk membantu user lain.\n\n' +
+      '- ✍️ Punya penjelasan versi kamu yang lebih gampang dipahami? Kirim lewat /kontribusi. Kontribusi yang disetujui akan dipakai bot untuk membantu user lain.\n' +
+      '- ⭐ Batas Premium disesuaikan: **750 kuis & 1.000 penjelasan per hari**. Paket Prioritas 90 hari tetap **tanpa batas** kuis dan penjelasan.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
@@ -267,8 +277,8 @@ const STRINGS = {
     ceklimit_file: '• Upload File: *{used}*',
     ceklimit_reset: 'Reset setiap 00:00 WIB',
     ceklimit_status_free: 'Status: Free',
-    ceklimit_status_premium: 'Status: ⭐ Premium (Kuis & Penjelasan tanpa batas, 25 gambar & 20 file/hari)',
-    ceklimit_status_priority: 'Status: ⭐ Premium Prioritas (antrean prioritas & coba fitur baru duluan)',
+    ceklimit_status_premium: 'Status: ⭐ Premium (750 Kuis & 1.000 Penjelasan/hari, 25 gambar & 20 file/hari)',
+    ceklimit_status_priority: 'Status: ⭐ Premium Prioritas (Kuis & Penjelasan tanpa batas, antrean prioritas & coba fitur baru duluan)',
     ceklimit_expires: 'Aktif sampai: {date}',
     ceklimit_exhausted_suffix: ' (Habis)',
     empty_quiz_prompt:

@@ -7,6 +7,9 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [1.3.2] - 2026-12-01
 
+### Changed
+- **Premium quiz/explain limits (user decision, 2 Dec 2026):** Premium is no longer unlimited. Premium accounts now get 750 quizzes and 1,000 explanations per day; unlimited quiz/explain is reserved for Priority accounts (90-day package or manual label). Upload caps are unchanged (Premium 25 images / 20 files per day; uploads stay capped for every tier). Enforcement lives in `store.js` (`PREMIUM_QUIZ_LIMIT` / `PREMIUM_EXPLAIN_LIMIT`, tier-aware `effectiveQuizLimit` / `effectiveExplainLimit`); `/ceklimit` shows Premium users their remaining quiz/explain counts, the catalog and redeem-success texts state the real caps, and premium users who hit a cap get premium-specific exhausted messages (reset at 00:00 WIB plus the Priority upsell) instead of the free upsell.
+
 ### Added
 - **Downvote reasons (learning loop Phase 2):** After a 👎, the feedback keyboard swaps in one-tap reason chips (too short, hard to follow, not quite right, other); the chosen reason is stored on the flagged record and shown in the panel so recurring complaints form a visible pattern.
 - **User contributions (learning loop Phase 2):** The new `/kontribusi` command runs a two-step draft (question, then the user's own explanation) and files the result as a candidate with source `contribution`. After a downvote, a "write your version" button starts the same draft with the question prefilled. Drafts live only in private chats, any other command cancels them, and admin curation still decides whether a contribution is ever used.

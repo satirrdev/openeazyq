@@ -7,7 +7,11 @@ const DAILY_QUIZ_LIMIT = 5;
 const DAILY_EXPLAIN_LIMIT = 15;
 const DAILY_IMAGE_LIMIT = 5;
 const DAILY_FILE_LIMIT = 5;
-// Premium keeps unlimited quiz/explain, but uploads stay capped per day.
+// Premium daily caps (user decision, 2 Dec 2026): quiz and explain are
+// NO longer unlimited for Premium. Unlimited quiz/explain is reserved
+// for Priority accounts. Uploads stay capped for every tier.
+const PREMIUM_QUIZ_LIMIT = 750;
+const PREMIUM_EXPLAIN_LIMIT = 1000;
 const PREMIUM_IMAGE_LIMIT = 25;
 const PREMIUM_FILE_LIMIT = 20;
 const MS_PER_DAY = 86400000;
@@ -300,20 +304,35 @@ function releaseQuota(userId, type = 'quiz') {
   }
 }
 
+// Effective quiz/explain ceiling per tier: Priority is unlimited,
+// Premium uses the premium caps, everyone else uses the configured
+// (global or per-user custom) free limits.
+function effectiveQuizLimit(userId, user) {
+  if (isPriority(userId)) return Infinity;
+  const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
+  if (isPremium) return PREMIUM_QUIZ_LIMIT;
+  return getQuizLimit(userId);
+}
+
+function effectiveExplainLimit(userId, user) {
+  if (isPriority(userId)) return Infinity;
+  const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
+  if (isPremium) return PREMIUM_EXPLAIN_LIMIT;
+  return getExplainLimit(userId);
+}
+
 function canTakeQuiz(userId) {
   const user = getUser(userId);
-  const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
-  const limit = getQuizLimit(userId);
+  const limit = effectiveQuizLimit(userId, user);
   const inFlight = pendingQuiz.get(String(userId)) || 0;
-  return isPremium || limit === Infinity || (user.quizCount + inFlight) < limit;
+  return limit === Infinity || (user.quizCount + inFlight) < limit;
 }
 
 function canExplain(userId) {
   const user = getUser(userId);
-  const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
-  const limit = getExplainLimit(userId);
+  const limit = effectiveExplainLimit(userId, user);
   const inFlight = pendingExplain.get(String(userId)) || 0;
-  return isPremium || limit === Infinity || (user.explainCount + inFlight) < limit;
+  return limit === Infinity || (user.explainCount + inFlight) < limit;
 }
 
 function canUploadImage(userId) {
@@ -763,8 +782,8 @@ function getAllUsers() {
       ? d.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })
       : null;
 
-    const quizLimit = getQuizLimit(id);
-    const explainLimit = getExplainLimit(id);
+    const quizLimit = effectiveQuizLimit(id, user);
+    const explainLimit = effectiveExplainLimit(id, user);
     const imageLimit = isPremium ? PREMIUM_IMAGE_LIMIT : getImageLimit(id);
     const fileLimit = isPremium ? PREMIUM_FILE_LIMIT : getFileLimit(id);
 
@@ -793,16 +812,16 @@ function getAllUsers() {
 function getUserQuota(userId) {
   const user = getUser(userId);
   const isPremium = typeof user.premiumUntil === 'number' && user.premiumUntil > Date.now();
-  const quizLimit = getQuizLimit(userId);
-  const explainLimit = getExplainLimit(userId);
+  const quizLimit = effectiveQuizLimit(userId, user);
+  const explainLimit = effectiveExplainLimit(userId, user);
   // Uploads stay capped for everyone: free users use the configured limits,
   // premium users get the higher premium caps instead of unlimited uploads.
   const imageLimit = isPremium ? PREMIUM_IMAGE_LIMIT : getImageLimit(userId);
   const fileLimit = isPremium ? PREMIUM_FILE_LIMIT : getFileLimit(userId);
   const fileCount = typeof user.fileCount === 'number' ? user.fileCount : 0;
 
-  const remainingQuiz = isPremium || quizLimit === Infinity ? Infinity : Math.max(0, quizLimit - user.quizCount);
-  const remainingExplain = isPremium || explainLimit === Infinity ? Infinity : Math.max(0, explainLimit - user.explainCount);
+  const remainingQuiz = quizLimit === Infinity ? Infinity : Math.max(0, quizLimit - user.quizCount);
+  const remainingExplain = explainLimit === Infinity ? Infinity : Math.max(0, explainLimit - user.explainCount);
   const remainingImage = imageLimit === Infinity ? Infinity : Math.max(0, imageLimit - user.imageCount);
   const remainingFile = fileLimit === Infinity ? Infinity : Math.max(0, fileLimit - fileCount);
   return {
@@ -842,6 +861,8 @@ module.exports = {
   DAILY_FILE_LIMIT,
   PREMIUM_IMAGE_LIMIT,
   PREMIUM_FILE_LIMIT,
+  PREMIUM_QUIZ_LIMIT,
+  PREMIUM_EXPLAIN_LIMIT,
   getGlobalLimits,
   setGlobalLimits,
   setUserLimits,

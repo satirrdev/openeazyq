@@ -3,7 +3,7 @@
 // Split upload quotas and premium caps:
 // - Photos and document files now have SEPARATE daily quotas.
 // - Free users: 5 images/day and 5 files/day (configurable in the panel).
-// - Premium users: quiz/explain stay unlimited, uploads are capped at
+// - Premium users: quiz capped at 750/day, explain at 1,000/day (Priority is unlimited); uploads are capped at
 //   25 images/day and 20 files/day.
 
 process.env.AI_API_KEY = process.env.AI_API_KEY || 'test-api-key';
@@ -78,7 +78,7 @@ async function runStoreTests() {
     assert.strictEqual(store.getUser(userId).imageCount, 0);
   });
 
-  await test('premium user: uploads capped at 25 images and 20 files, quiz stays unlimited', async () => {
+  await test('premium user: uploads capped at 25 images and 20 files, quiz capped at 750, explain at 1000', async () => {
     const userId = 770004;
     store.upgradeUser(userId, 30);
     const user = store.getUser(userId);
@@ -93,9 +93,14 @@ async function runStoreTests() {
     user.fileCount = 20;
     assert.strictEqual(store.canUploadFile(userId), false, '21st file must be blocked');
 
-    user.quizCount = 999;
-    assert.strictEqual(store.canTakeQuiz(userId), true, 'premium quiz must stay unlimited');
-    assert.strictEqual(store.canExplain(userId), true, 'premium explain must stay unlimited');
+    user.quizCount = 749;
+    assert.strictEqual(store.canTakeQuiz(userId), true, '750th premium quiz must be allowed');
+    user.quizCount = 750;
+    assert.strictEqual(store.canTakeQuiz(userId), false, '751st premium quiz must be blocked');
+    user.explainCount = 999;
+    assert.strictEqual(store.canExplain(userId), true, '1000th premium explanation must be allowed');
+    user.explainCount = 1000;
+    assert.strictEqual(store.canExplain(userId), false, '1001st premium explanation must be blocked');
   });
 
   await test('getUserQuota reports the split totals for free and premium users', async () => {
