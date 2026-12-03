@@ -646,12 +646,12 @@ function register(bot) {
         bot,
         msg.chat.id,
         `${t(lang, 'ceklimit_title')}\n\n` +
-        `${t(lang, quota.isPriority ? 'ceklimit_status_priority' : 'ceklimit_status_premium')}\n` +
-        `${t(lang, 'ceklimit_expires', { date: expiryDate })} WIB\n` +
-        `${t(lang, 'ceklimit_quiz', { used: premiumQuizDisplay })}\n` +
-        `${t(lang, 'ceklimit_explain', { used: premiumExplainDisplay })}\n` +
-        `${t(lang, 'ceklimit_image', { used: premiumImageDisplay })}\n` +
-        `${t(lang, 'ceklimit_file', { used: premiumFileDisplay })}\n` +
+        `${t(lang, quota.isPriority ? 'ceklimit_status_priority' : 'ceklimit_status_premium')}\n\n` +
+        `${t(lang, 'ceklimit_expires', { date: expiryDate })} WIB\n\n` +
+        `${t(lang, 'ceklimit_quiz', { used: premiumQuizDisplay })}\n\n` +
+        `${t(lang, 'ceklimit_explain', { used: premiumExplainDisplay })}\n\n` +
+        `${t(lang, 'ceklimit_image', { used: premiumImageDisplay })}\n\n` +
+        `${t(lang, 'ceklimit_file', { used: premiumFileDisplay })}\n\n` +
         `${t(lang, 'ceklimit_reset_weekly')}`,
         { rich: true }
       );
@@ -674,11 +674,11 @@ function register(bot) {
     const fileDisplay = fileRemaining === 0 ? `0/${fileTotal}${exhaustedSuffix}` : `${fileRemaining}/${fileTotal}`;
 
     let text = `${t(lang, 'ceklimit_title')}\n\n` +
-      `${t(lang, 'ceklimit_status_free')}\n` +
-      `${t(lang, 'ceklimit_quiz', { used: quizDisplay, limit: quizTotal })}\n` +
-      `${t(lang, 'ceklimit_explain', { used: explainDisplay, limit: explainTotal })}\n` +
-      `${t(lang, 'ceklimit_image', { used: imageDisplay, limit: imageTotal })}\n` +
-      `${t(lang, 'ceklimit_file', { used: fileDisplay, limit: fileTotal })}\n` +
+      `${t(lang, 'ceklimit_status_free')}\n\n` +
+      `${t(lang, 'ceklimit_quiz', { used: quizDisplay, limit: quizTotal })}\n\n` +
+      `${t(lang, 'ceklimit_explain', { used: explainDisplay, limit: explainTotal })}\n\n` +
+      `${t(lang, 'ceklimit_image', { used: imageDisplay, limit: imageTotal })}\n\n` +
+      `${t(lang, 'ceklimit_file', { used: fileDisplay, limit: fileTotal })}\n\n` +
       `${t(lang, 'ceklimit_reset')}\n\n`;
 
     if (quizRemaining === 0) {

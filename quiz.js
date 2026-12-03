@@ -125,10 +125,13 @@ function buildQuestionText(quiz, lang = 'id') {
   const isEn = lang === 'en';
   const header = isEn ? '📝 *Quiz!*' : '📝 *Kuis!*';
   const footer = isEn ? 'Select your answer below 👇' : 'Pilih jawaban lu di bawah 👇';
+  // Each option is its own paragraph (blank line between options):
+  // Telegram's rich rendering collapses a single newline into a space,
+  // which used to squeeze all four options into one flowing paragraph.
   return `${header}\n\n${quiz.question}\n\n` +
-    `*A.* ${quiz.options.A}\n` +
-    `*B.* ${quiz.options.B}\n` +
-    `*C.* ${quiz.options.C}\n` +
+    `*A.* ${quiz.options.A}\n\n` +
+    `*B.* ${quiz.options.B}\n\n` +
+    `*C.* ${quiz.options.C}\n\n` +
     `*D.* ${quiz.options.D}\n\n` +
     `${footer}`;
 }

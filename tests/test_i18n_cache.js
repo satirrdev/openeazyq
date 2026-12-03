@@ -319,6 +319,16 @@ async function runTests() {
     assert.ok(renderedId.startsWith('📝 *Kuis!*'));
     assert.ok(renderedId.includes('Pilih jawaban lu di bawah 👇'));
 
+    // Regression (4 Dec 2026): each option must be its own paragraph.
+    // Rich rendering collapses a single \n into a space, which squeezed
+    // all four options into one flowing paragraph on the user's phone.
+    for (const rendered of [renderedEn, renderedId]) {
+      assert.ok(rendered.includes('*A.*'), 'option A missing');
+      assert.ok(/\*A\.\*[\s\S]*?\n\n\*B\.\*/.test(rendered), 'options A and B must be separate paragraphs');
+      assert.ok(/\*B\.\*[\s\S]*?\n\n\*C\.\*/.test(rendered), 'options B and C must be separate paragraphs');
+      assert.ok(/\*C\.\*[\s\S]*?\n\n\*D\.\*/.test(rendered), 'options C and D must be separate paragraphs');
+    }
+
     console.log('  ✅ Passed Suite 5: quiz.js Token Caching Integration');
 
     console.log('\n=== ALL i18n & Cache Verification Tests Passed Successfully! ===\n');

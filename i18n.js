@@ -62,7 +62,7 @@ const STRINGS = {
     redeem_usage:
       '🎁 To redeem a code, type: `/redeem YOURCODE`\nExample: `/redeem PROMO7`',
     redeem_success:
-      '🎉 Redeem successful! You got *{days} days* of Premium ⭐\nYour Premium is active until: {date} WIB\nEnjoy 700 quizzes & 1,000 explanations every week! 🚀',
+      '🎉 Redeem successful! You got *{days} days* of Premium ⭐\n\nYour Premium is active until: {date} WIB\n\nEnjoy 700 quizzes & 1,000 explanations every week! 🚀',
     redeem_not_found:
       '❌ Hmm, that redeem code was not found. Double-check the code spelling and try again!',
     redeem_expired:
@@ -207,7 +207,7 @@ const STRINGS = {
     redeem_usage:
       '🎁 Buat tukar kode redeem, ketik: `/redeem KODEKAMU`\nContoh: `/redeem PROMO7`',
     redeem_success:
-      '🎉 Redeem berhasil! Kamu dapet Premium *{days} hari* ⭐\nPremium kamu aktif sampai: {date} WIB\nGas latihan dengan 700 kuis & 1.000 penjelasan tiap minggu! 🚀',
+      '🎉 Redeem berhasil! Kamu dapet Premium *{days} hari* ⭐\n\nPremium kamu aktif sampai: {date} WIB\n\nGas latihan dengan 700 kuis & 1.000 penjelasan tiap minggu! 🚀',
     redeem_not_found:
       '❌ Hmm, kode redeem-nya nggak ketemu. Cek lagi ejaan kodenya ya!',
     redeem_expired:

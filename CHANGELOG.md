@@ -8,6 +8,7 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 ## [1.3.2] - 2026-12-01
 
 ### Fixed
+- **Quiz answer options squeezed into one paragraph (reported 4 Dec 2026):** `buildQuestionText` separated options A–D with single newlines, which Telegram's rich rendering collapses into spaces, so all four options flowed together in one block. Each option is now its own paragraph. The same single-newline collapse is fixed in `/ceklimit` (both branches) and the redeem-success message.
 - **Admin panel buttons and tabs completely unresponsive (found 3 Dec 2026):** the Bank Contoh action buttons were built with an escaped quote (`learnAction(this.dataset.id, 'approve')`) inside panel.js's template literal; the escape collapsed when the page was rendered, so the served dashboard contained a JavaScript SyntaxError. One syntax error disables the entire inline script, which left every nav tab and button dead while login (a separate page) kept working. The buttons now pass the action through `data-action` (`this.dataset.action`) with no nested string literals, and a new regression test renders the real dashboard and login HTML and asserts every inline script block parses.
 
 ### Changed
