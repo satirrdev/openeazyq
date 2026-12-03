@@ -1847,11 +1847,11 @@ function getDashboardHtml() {
       tbody.innerHTML = rows.map(function (r) {
         let actions = '';
         if (r.status === 'candidate') {
-          actions += '<button class="btn btn-primary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="learnAction(this.dataset.id, \'approve\')">Setujui</button> ';
-          actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="learnAction(this.dataset.id, \'reject\')">Tolak</button> ';
+          actions += '<button class="btn btn-primary btn-sm" data-id="' + escapeHtml(r.id) + '" data-action="approve" onclick="learnAction(this.dataset.id, this.dataset.action)">Setujui</button> ';
+          actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" data-action="reject" onclick="learnAction(this.dataset.id, this.dataset.action)">Tolak</button> ';
         }
         if (r.status === 'flagged' || r.status === 'rejected') {
-          actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="learnAction(this.dataset.id, \'promote\')">Jadikan Kandidat</button> ';
+          actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" data-action="promote" onclick="learnAction(this.dataset.id, this.dataset.action)">Jadikan Kandidat</button> ';
         }
         actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="openLearnEditModal(this.dataset.id)">Lihat / Edit</button> ';
         actions += '<button class="btn btn-secondary btn-sm" data-id="' + escapeHtml(r.id) + '" onclick="deleteLearnRecord(this.dataset.id)">Hapus</button>';

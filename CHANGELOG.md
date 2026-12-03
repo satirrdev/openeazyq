@@ -7,6 +7,9 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [1.3.2] - 2026-12-01
 
+### Fixed
+- **Admin panel buttons and tabs completely unresponsive (found 3 Dec 2026):** the Bank Contoh action buttons were built with an escaped quote (`learnAction(this.dataset.id, 'approve')`) inside panel.js's template literal; the escape collapsed when the page was rendered, so the served dashboard contained a JavaScript SyntaxError. One syntax error disables the entire inline script, which left every nav tab and button dead while login (a separate page) kept working. The buttons now pass the action through `data-action` (`this.dataset.action`) with no nested string literals, and a new regression test renders the real dashboard and login HTML and asserts every inline script block parses.
+
 ### Changed
 - **Premium/Priority quiz & explain limits are now weekly caps (user decisions, 2 Dec 2026):** no tier is unlimited anymore. Premium accounts get 700 quizzes and 1,000 explanations per week; Priority accounts (90-day package or manual label) get 4,700 quizzes and 5,000 explanations per week. Free users keep their daily limits, and upload caps are unchanged (Premium 25 images / 20 files per day; uploads stay capped for every tier). Enforcement lives in `store.js`: weekly counters (`quizWeekCount` / `explainWeekCount`, reset when the ISO week key in WIB changes, Monday start) feed tier-aware `quizAllowance` / `explainAllowance` used by `canTakeQuiz` / `canExplain`, reservations, and `getUserQuota`. `/ceklimit` shows paid users their remaining weekly quiz/explain counts and the Monday reset; the catalog and redeem-success texts state the real caps; Premium users who hit a cap get a premium exhausted message (Monday reset plus the Priority upsell) and Priority users a priority one, instead of the free daily upsell.
 
