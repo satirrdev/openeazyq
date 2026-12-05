@@ -140,6 +140,7 @@ function createBackupArchive(options = {}) {
   const usersPath = options.usersPath || path.join(dataDir, 'users.json');
   const providersPath = options.providersPath || path.join(dataDir, 'providers.json');
   const panelConfigPath = options.panelConfigPath || path.join(dataDir, 'panel_config.json');
+  const learnPath = options.learnPath || path.join(dataDir, 'learn.json');
 
   const readJsonOr = (filePath, fallback) => {
     if (!pathExists(filePath)) return fallback;
@@ -157,6 +158,25 @@ function createBackupArchive(options = {}) {
   if (!panelConfig || typeof panelConfig !== 'object' || Array.isArray(panelConfig)) {
     throw new Error('Invalid panel_config.json; backup aborted to avoid silently omitting panel settings');
   }
+  // learn.json holds the curated Bank Contoh records; losing it means losing
+  // every approved example, so it belongs in the archive. A missing file only
+  // means the learning loop has not collected anything yet, so fall back to
+  // its empty-store shape (mirrors learn.js loadFromDisk). A present but
+  // invalid file aborts the backup like the other data files above.
+  let learnStore = { settings: { injectionEnabled: true }, records: [] };
+  if (pathExists(learnPath)) {
+    const parsedLearn = readJsonFile(learnPath);
+    if (!parsedLearn || typeof parsedLearn !== 'object' || Array.isArray(parsedLearn) || !Array.isArray(parsedLearn.records)) {
+      throw new Error('Invalid learn.json; backup aborted to avoid silently omitting learning data');
+    }
+    learnStore = {
+      settings: { injectionEnabled: true, ...(parsedLearn.settings || {}) },
+      records: parsedLearn.records,
+    };
+  }
+  const learnContent = JSON.stringify(learnStore, null, 2);
+  const learnRecordCount = learnStore.records.length;
+  const learnApprovedCount = learnStore.records.filter((r) => r && r.status === 'approved').length;
   const usersContent = JSON.stringify(usersObj, null, 2);
   // The encrypted archive is intended to be restorable, so keep complete provider
   // and panel configuration here. Never return or deliver these plaintext strings.
@@ -201,6 +221,8 @@ function createBackupArchive(options = {}) {
     userCount,
     premiumCount,
     providerCount,
+    learnRecordCount,
+    learnApprovedCount,
     nodeVersion: process.version,
     platform: process.platform,
   };
@@ -230,6 +252,7 @@ function createBackupArchive(options = {}) {
     { name: 'users.json', data: usersContent, date: createdAt },
     { name: 'providers.json', data: providersContent, date: createdAt },
     { name: 'panel_config.json', data: panelConfigContent, date: createdAt },
+    { name: 'learn.json', data: learnContent, date: createdAt },
     {
       name: 'metadata.json',
       data: JSON.stringify(metadata, null, 2),

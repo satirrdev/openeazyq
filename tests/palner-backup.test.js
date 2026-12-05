@@ -14,11 +14,13 @@ function createFixture(t) {
   const usersPath = path.join(directory, 'users.json');
   const providersPath = path.join(directory, 'providers.json');
   const panelConfigPath = path.join(directory, 'panel_config.json');
+  const learnPath = path.join(directory, 'learn.json');
   fs.writeFileSync(usersPath, JSON.stringify({ user123: { premiumUntil: 0, name: 'Test User' } }), { mode: 0o600 });
   fs.writeFileSync(providersPath, JSON.stringify([{ id: 'p1', name: 'Provider', type: 'openai', baseURL: 'https://provider.example/v1', apiKey: 'DO_NOT_BACKUP_PLAINTEXT', model: 'm1', enabled: true }]), { mode: 0o600 });
   fs.writeFileSync(panelConfigPath, JSON.stringify({ limits: { quiz: 10 }, passwordHash: 'DO_NOT_BACKUP_PLAINTEXT', salt: 'DO_NOT_BACKUP_PLAINTEXT' }), { mode: 0o600 });
+  fs.writeFileSync(learnPath, JSON.stringify({ settings: { injectionEnabled: false }, records: [{ id: 'r1', status: 'approved', question: 'Apa itu fotosintesis?' }, { id: 'r2', status: 'candidate', question: 'Apa itu mitosis?' }] }), { mode: 0o600 });
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  return { directory, usersPath, providersPath, panelConfigPath };
+  return { directory, usersPath, providersPath, panelConfigPath, learnPath };
 }
 
 function extractZipEntries(buffer) {
@@ -60,6 +62,12 @@ test('createBackupArchive returns authenticated encrypted bytes and hides plaint
     assert.match(entries.get('providers.json'), /DO_NOT_BACKUP_PLAINTEXT|provider\.example/);
     assert.equal(entries.has('panel_config.json'), true);
     assert.match(entries.get('panel_config.json'), /DO_NOT_BACKUP_PLAINTEXT/);
+    assert.equal(entries.has('learn.json'), true);
+    const learn = JSON.parse(entries.get('learn.json'));
+    assert.equal(learn.records.length, 2);
+    assert.equal(learn.settings.injectionEnabled, false);
+    assert.equal(archive.metadata.learnRecordCount, 2);
+    assert.equal(archive.metadata.learnApprovedCount, 1);
   } finally {
     if (previousKey === undefined) delete process.env.BACKUP_ENCRYPTION_KEY;
     else process.env.BACKUP_ENCRYPTION_KEY = previousKey;
@@ -74,6 +82,39 @@ test('createBackupArchive fails closed when the encryption key is missing or inv
     assert.throws(() => createBackupArchive(fixture), /BACKUP_ENCRYPTION_KEY/);
     process.env.BACKUP_ENCRYPTION_KEY = 'short';
     assert.throws(() => createBackupArchive(fixture), /32-byte|64 hex|base64/i);
+  } finally {
+    if (previousKey === undefined) delete process.env.BACKUP_ENCRYPTION_KEY;
+    else process.env.BACKUP_ENCRYPTION_KEY = previousKey;
+  }
+});
+
+test('createBackupArchive includes an empty learn store when learn.json does not exist yet', (t) => {
+  const fixture = createFixture(t);
+  fs.unlinkSync(fixture.learnPath);
+  const previousKey = process.env.BACKUP_ENCRYPTION_KEY;
+  process.env.BACKUP_ENCRYPTION_KEY = TEST_KEY;
+  try {
+    const archive = createBackupArchive(fixture);
+    const key = getEncryptionKeyFromEnv();
+    const entries = extractZipEntries(decryptBuffer(archive.buffer, key));
+    assert.equal(entries.has('learn.json'), true);
+    const learn = JSON.parse(entries.get('learn.json'));
+    assert.deepEqual(learn, { settings: { injectionEnabled: true }, records: [] });
+    assert.equal(archive.metadata.learnRecordCount, 0);
+    assert.equal(archive.metadata.learnApprovedCount, 0);
+  } finally {
+    if (previousKey === undefined) delete process.env.BACKUP_ENCRYPTION_KEY;
+    else process.env.BACKUP_ENCRYPTION_KEY = previousKey;
+  }
+});
+
+test('createBackupArchive fails closed when learn.json exists but is invalid', (t) => {
+  const fixture = createFixture(t);
+  fs.writeFileSync(fixture.learnPath, JSON.stringify({ records: 'not-an-array' }));
+  const previousKey = process.env.BACKUP_ENCRYPTION_KEY;
+  process.env.BACKUP_ENCRYPTION_KEY = TEST_KEY;
+  try {
+    assert.throws(() => createBackupArchive(fixture), /learn\.json/);
   } finally {
     if (previousKey === undefined) delete process.env.BACKUP_ENCRYPTION_KEY;
     else process.env.BACKUP_ENCRYPTION_KEY = previousKey;

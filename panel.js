@@ -2609,7 +2609,7 @@ function createPanelServer() {
       res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
       res.setHeader(
         'Content-Security-Policy',
-        pathname.startsWith('/api/')
+        pathname.startsWith('/api/') || pathname === '/health'
           ? "default-src 'none'; frame-ancestors 'none'"
           : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
       );
@@ -2633,6 +2633,18 @@ function createPanelServer() {
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(getLoginHtml());
+        return;
+      }
+
+      // Health check route: unauthenticated liveness probe mirroring the
+      // bot's :5007 handler, so monitoring can tell "panel down" apart
+      // from "panel up, login required". Exposes no state beyond liveness.
+      if (pathname === '/health' && req.method === 'GET') {
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(JSON.stringify({ status: 'ok' }));
         return;
       }
 

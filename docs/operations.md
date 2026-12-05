@@ -25,7 +25,7 @@ node -p "require('node:crypto').randomBytes(32).toString('hex')"
 
 Save the value directly in the deployment's secret manager and inject it as `BACKUP_ENCRYPTION_KEY` at runtime. For local development, keep it only in the ignored `.env` file and restrict that file to the account running the application (for example, `chmod 600 .env`). This runbook does not modify `.env`. Never commit the key, include it in a backup, or store it beside the archive. Keep a protected copy of each key version separately from the archives; losing a key makes backups encrypted with it unrecoverable. Rotating the key does not re-encrypt old archives.
 
-The backup helper serializes `users.json`, full `providers.json`, full `panel_config.json`, and `metadata.json` into a ZIP payload, then encrypts it with AES-256-GCM. The authenticated envelope is versioned and begins with `OEBK`; delivered files end in `.zip.enc`. Provider API keys and panel configuration (including the password hash) are inside the ciphertext, so treat the encrypted archive as sensitive and protect its storage and transfer. The encrypted file is not itself an ordinary ZIP and must be decrypted before inspection or restoration.
+The backup helper serializes `users.json`, full `providers.json`, full `panel_config.json`, `learn.json`, and `metadata.json` into a ZIP payload, then encrypts it with AES-256-GCM. The authenticated envelope is versioned and begins with `OEBK`; delivered files end in `.zip.enc`. Provider API keys and panel configuration (including the password hash) are inside the ciphertext, so treat the encrypted archive as sensitive and protect its storage and transfer. The encrypted file is not itself an ordinary ZIP and must be decrypted before inspection or restoration.
 
 ### Current admin-download status
 
@@ -66,7 +66,7 @@ install -d -m 700 /secure/backup-restore/staging
 unzip -d /secure/backup-restore/staging /secure/backup-restore/gampangbot-backup.zip
 ```
 
-Confirm the listing contains only the expected root-level `users.json`, `providers.json`, `panel_config.json`, and `metadata.json`. Stop the application before restoring. First make a separate protected copy of the current `data/` directory; then copy the validated state files into place and restrict them (for example, `chmod 600 data/users.json data/providers.json data/panel_config.json`). Start the service and verify login, provider configuration, and user records. Keep decrypted files and staging directories protected, and securely remove them when no longer needed. Test a restore in a separate instance before relying on it for production recovery.
+Confirm the listing contains only the expected root-level `users.json`, `providers.json`, `panel_config.json`, `learn.json`, and `metadata.json`. Stop the application before restoring. First make a separate protected copy of the current `data/` directory; then copy the validated state files into place and restrict them (for example, `chmod 600 data/users.json data/providers.json data/panel_config.json data/learn.json`). Start the service and verify login, provider configuration, and user records. Keep decrypted files and staging directories protected, and securely remove them when no longer needed. Test a restore in a separate instance before relying on it for production recovery.
 
 ## Admin panel exposure
 
