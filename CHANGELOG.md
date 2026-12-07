@@ -5,6 +5,8 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-08
+
 ### Added
 - **Panel `/health` endpoint:** The admin panel server (`:5016`) now answers an unauthenticated `GET /health` with `{"status":"ok"}`, mirroring the bot's liveness probe on `:5007`, so monitoring can tell "panel down" apart from "panel up, login required". It exposes no state beyond liveness and carries the panel's usual security headers.
 - **`learn.json` included in encrypted backups:** `createBackupArchive()` now serializes the learning-loop store (Bank Contoh records and settings) into the backup archive alongside `users.json`, `providers.json`, and `panel_config.json`, and the metadata gains `learnRecordCount` / `learnApprovedCount`. A missing `learn.json` backs up as the empty store; a present but invalid one aborts the backup like the other data files.

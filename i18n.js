@@ -96,11 +96,10 @@ const STRINGS = {
       '🎁 Have a promo code? Redeem it with /redeem CODE',
     changelog_msg:
       '## 🆕 GampangBot Updates\n\n' +
-      '### v1.3.2\n' +
-      '- 👍 You can now rate every explanation with the 👍 👎 buttons below it. Highly rated explanations are reviewed and used to make future explanations better.\n' +
-      '- 👎 If an explanation misses the mark, tap a reason (too short, hard to follow, not quite right) so the bot knows what to improve.\n' +
-      '- ✍️ Have an easier explanation of your own? Send it with /kontribusi. Approved contributions help the bot teach other users.\n' +
-      '- ⭐ Premium limits adjusted: **700 quizzes & 1,000 explanations per week**. Priority accounts get **4,700 quizzes & 5,000 explanations per week**.\n\n' +
+      '### v1.3.3\n' +
+      '- 📝 Quiz is now TKA Quiz: story-based Literasi & Numerasi questions for TKA SMP, each starting with a short everyday-life text. Just send /quiz, no material needed.\n' +
+      '- 💬 Explanations now go straight to the point: no greetings or filler, the first sentence is the direct answer.\n' +
+      '- 🩺 The admin panel now has a /health check, and learning-loop data (Bank Contoh) is included in encrypted backups.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
@@ -241,11 +240,10 @@ const STRINGS = {
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     changelog_msg:
       '## 🆕 Update GampangBot\n\n' +
-      '### v1.3.2\n' +
-      '- 👍 Sekarang kamu bisa menilai setiap penjelasan lewat tombol 👍 👎 di bawahnya. Penjelasan dengan nilai bagus akan ditinjau dan dipakai untuk membuat penjelasan berikutnya makin bagus.\n' +
-      '- 👎 Kalau penjelasan kurang pas, pilih alasannya dengan satu ketuk (terlalu singkat, susah dipahami, kurang tepat) supaya bot tahu harus memperbaiki apa.\n' +
-      '- ✍️ Punya penjelasan versi kamu yang lebih gampang dipahami? Kirim lewat /kontribusi. Kontribusi yang disetujui akan dipakai bot untuk membantu user lain.\n' +
-      '- ⭐ Batas Premium disesuaikan: **700 kuis & 1.000 penjelasan per minggu**. Akun Prioritas dapat **4.700 kuis & 5.000 penjelasan per minggu**.\n\n' +
+      '### v1.3.3\n' +
+      '- 📝 Kuis sekarang jadi Quiz TKA: soal cerita Literasi & Numerasi buat TKA SMP, tiap soal diawali teks pendek dari kehidupan sehari-hari. Tinggal ketik /quiz, tidak perlu kirim materi.\n' +
+      '- 💬 Penjelasan sekarang langsung ke poin: tanpa salam atau basa-basi, kalimat pertama langsung jawabannya.\n' +
+      '- 🩺 Panel admin sekarang punya /health, dan data Bank Contoh ikut tersimpan di backup terenkripsi.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
