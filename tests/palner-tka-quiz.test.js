@@ -153,3 +153,40 @@ test('generateQuiz without material invents a fresh TKA question', async () => {
   assert.ok(result.stimulus.length > 0, 'a stimulus must be generated');
   assert.ok(captured.prompt.includes('Konteks cerita'), 'generation prompt must carry a topic seed');
 });
+
+test('detectTkaStrandFromText reads the strand the user asked for', () => {
+  // The reported bug (8 Dec 2026): "/quiz bangun ruang numerasi" came
+  // back labelled Literasi. The word in the request must win.
+  assert.equal(quiz.detectTkaStrandFromText('bangun ruang numerasi'), 'numerasi');
+  assert.equal(quiz.detectTkaStrandFromText('latihan literasi teks'), 'literasi');
+  assert.equal(quiz.detectTkaStrandFromText('SOAL NUMERASI'), 'numerasi');
+  assert.equal(quiz.detectTkaStrandFromText('pecahan dan diskon'), undefined);
+  assert.equal(quiz.detectTkaStrandFromText(''), undefined);
+  assert.equal(quiz.detectTkaStrandFromText(null), undefined);
+  // Last mention wins when both words appear.
+  assert.equal(quiz.detectTkaStrandFromText('literasi dan numerasi'), 'numerasi');
+  assert.equal(quiz.detectTkaStrandFromText('numerasi dan literasi'), 'literasi');
+});
+
+test('generateTkaQuiz honours "numerasi" in the material (regression)', async () => {
+  responseCache.clear();
+  const captured = {};
+  const stubbed = stubbedQuiz(captured);
+  const result = await stubbed.generateTkaQuiz('bangun ruang numerasi', { lang: 'id' });
+
+  assert.equal(result.strand, 'numerasi', 'a numerasi request must never come back as Literasi');
+  assert.ok(captured.prompt.includes('Numerasi'), 'generation prompt must name the Numerasi strand');
+  assert.ok(!captured.prompt.includes('Literasi'), 'generation prompt must not name the Literasi strand');
+  // With user material as the anchor, no random topic seed may compete.
+  assert.ok(!captured.prompt.includes('Konteks cerita'), 'material-anchored prompt must not carry a random seed');
+});
+
+test('generateTkaQuiz honours "literasi" in the material', async () => {
+  responseCache.clear();
+  const captured = {};
+  const stubbed = stubbedQuiz(captured);
+  const result = await stubbed.generateTkaQuiz('teks pengumuman literasi', { lang: 'id' });
+
+  assert.equal(result.strand, 'literasi');
+  assert.ok(captured.prompt.includes('Literasi'));
+});

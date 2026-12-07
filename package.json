@@ -1,6 +1,6 @@
 {
   "name": "gampangbot",
-  "version": "1.3.3",
+  "version": "1.3.3a",
   "description": "GampangBot: AI exam quiz assistant on Telegram",
   "main": "index.js",
   "engines": {

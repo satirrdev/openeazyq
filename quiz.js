@@ -75,6 +75,19 @@ function pickTkaTopicSeed(strand) {
   return seeds[Math.floor(Math.random() * seeds.length)];
 }
 
+// Detect an explicitly requested strand in the user's text, e.g.
+// "/quiz bangun ruang numerasi" must produce Numerasi, never Literasi.
+// The strand word mentioned last wins ("/quiz literasi numerasi" is a
+// numerasi request); returns undefined when neither word appears.
+function detectTkaStrandFromText(text) {
+  if (!text || typeof text !== 'string') return undefined;
+  const lower = text.toLowerCase();
+  const lastNumerasi = lower.lastIndexOf('numerasi');
+  const lastLiterasi = lower.lastIndexOf('literasi');
+  if (lastNumerasi === -1 && lastLiterasi === -1) return undefined;
+  return lastNumerasi > lastLiterasi ? 'numerasi' : 'literasi';
+}
+
 // Keep the explanation short enough to read at a glance right after
 // answering (the user asked for a short explanation on answer).
 const MAX_EXPLANATION_CHARS = 300;
@@ -137,8 +150,14 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
     if (cached) return cached;
   }
 
-  const strand = pickTkaStrand(opts && opts.strand);
-  const topicSeed = pickTkaTopicSeed(strand);
+  // Explicit strand request in the user's text wins over the random pick:
+  // "/quiz bangun ruang numerasi" must never come back as Literasi.
+  const strand = pickTkaStrand((opts && opts.strand) || detectTkaStrandFromText(material));
+  // A random everyday topic seed is only used when the user gave no anchor
+  // of their own; with material or an image, the anchor IS the topic, and
+  // a random seed would only pull the story off-topic.
+  const hasAnchor = Boolean((material && material.trim()) || imageBase64);
+  const topicSeed = hasAnchor ? null : pickTkaTopicSeed(strand);
   const complexity = classifyComplexity(material);
   const timeoutMs = imageBase64 || complexity === 'heavy' ? 45000 : 30000;
   const systemPrompt = getQuizPrompt(lang);
@@ -148,8 +167,8 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
     ? (strand === 'literasi' ? 'Literasi (reading literacy)' : 'Numerasi (numeracy)')
     : (strand === 'literasi' ? 'Literasi' : 'Numerasi');
   const contextLine = isEn
-    ? `TKA SMP strand: ${strandLabel}.\nStory context: ${topicSeed}.`
-    : `Strand TKA SMP: ${strandLabel}.\nKonteks cerita: ${topicSeed}.`;
+    ? `TKA SMP strand: ${strandLabel}.` + (topicSeed ? `\nStory context: ${topicSeed}.` : '')
+    : `Strand TKA SMP: ${strandLabel}.` + (topicSeed ? `\nKonteks cerita: ${topicSeed}.` : '');
   const topicLine = material && material.trim()
     ? (isEn ? `\nTopic from the user's material (use only as the story anchor):\n\n${truncateMaterial(material)}` : `\nTopik dari materi user (jadikan jangkar cerita saja):\n\n${truncateMaterial(material)}`)
     : '';
@@ -248,6 +267,7 @@ module.exports = {
   shuffleQuizOptions,
   pickTkaStrand,
   pickTkaTopicSeed,
+  detectTkaStrandFromText,
   TKA_STRANDS,
   TKA_TOPIC_SEEDS,
   MAX_EXPLANATION_CHARS,

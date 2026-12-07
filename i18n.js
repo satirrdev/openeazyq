@@ -96,10 +96,9 @@ const STRINGS = {
       '🎁 Have a promo code? Redeem it with /redeem CODE',
     changelog_msg:
       '## 🆕 GampangBot Updates\n\n' +
-      '### v1.3.3\n' +
-      '- 📝 Quiz is now TKA Quiz: story-based Literasi & Numerasi questions for TKA SMP, each starting with a short everyday-life text. Just send /quiz, no material needed.\n' +
-      '- 💬 Explanations now go straight to the point: no greetings or filler, the first sentence is the direct answer.\n' +
-      '- 🩺 The admin panel now has a /health check, and learning-loop data (Bank Contoh) is included in encrypted backups.\n\n' +
+      '### v1.3.3a\n' +
+      '- 📝 Quiz TKA now respects the strand you ask for: /quiz ... numerasi always gives you a Numerasi question, never Literasi by accident.\n' +
+      '- ✂️ Numerasi story texts are now clean: every sentence and number in the story is actually needed to solve the question, no distracting decoration.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
@@ -240,10 +239,9 @@ const STRINGS = {
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     changelog_msg:
       '## 🆕 Update GampangBot\n\n' +
-      '### v1.3.3\n' +
-      '- 📝 Kuis sekarang jadi Quiz TKA: soal cerita Literasi & Numerasi buat TKA SMP, tiap soal diawali teks pendek dari kehidupan sehari-hari. Tinggal ketik /quiz, tidak perlu kirim materi.\n' +
-      '- 💬 Penjelasan sekarang langsung ke poin: tanpa salam atau basa-basi, kalimat pertama langsung jawabannya.\n' +
-      '- 🩺 Panel admin sekarang punya /health, dan data Bank Contoh ikut tersimpan di backup terenkripsi.\n\n' +
+      '### v1.3.3a\n' +
+      '- 📝 Quiz TKA sekarang nurut sama strand yang diminta: /quiz ... numerasi pasti dapat soal Numerasi, tidak akan nyasar jadi Literasi.\n' +
+      '- ✂️ Cerita soal Numerasi sekarang bersih: setiap kalimat dan angka di ceritanya benar-benar dipakai buat menjawab, tanpa hiasan yang mengecoh.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
@@ -332,9 +330,10 @@ CRITICAL CONSTRAINTS:
   "explanation": "Short explanation, max 2 sentences, stating directly why this answer is correct."
 }
 3. STIMULUS (2-4 sentences, everyday life): write a short story or text from daily life first (shopping at a warung, riding a bus, saving pocket money, cooking, a school competition announcement, a class duty roster, sports day, ...). The stimulus comes BEFORE the question, and the question must be unanswerable without reading it. For Literasi the stimulus is a short informative or fiction text; for Numerasi it is a short story carrying the numbers/data the question needs.
+   STIMULUS RELEVANCE (CRITICAL, especially for Numerasi): every sentence — and every number — in the stimulus must be needed to answer the question. Do NOT add decorative or irrelevant details (a broken object, peeling paint, why a character does something, or how something looks) that do not change the answer. Such details only confuse the student and act as unfair distractors. If a detail does not affect the answer, remove it.
 4. STRANDS:
-   - Literasi: understand informative and fiction texts: main idea, conclusion, word meaning in context, explicit and implicit information.
-   - Numerasi: numbers, algebra, geometry & measurement, data & chance — always inside a story, never a bare drill question.
+   - Literasi: understand informative and fiction texts: main idea, conclusion, word meaning in context, explicit and implicit information. A Literasi question must be answerable ONLY by understanding the text — never by calculation.
+   - Numerasi: numbers, algebra, geometry & measurement, data & chance — always inside a story, never a bare drill question. The answer must require working with the numbers or data in the stimulus.
 5. DISTRACTORS MUST BE PLAUSIBLE: wrong options must be believable — a common student mistake, a near-miss calculation (for example forgetting a discount, or swapping two numbers), or an almost-right conclusion. All four options must be similar in length and style. The correct answer MUST NOT stand out: never the longest option, never the only one with specific detail, never the only one mentioning a number or term from the stimulus. Vary which letter is correct.
 6. NOT HARDCODED: vary the everyday context, names, numbers, and story every time. Never reuse the same stimulus, and never fall into a fixed pattern for the correct-answer position.
 7. Difficulty: Medium, at TKA SMP grade 9 level (focus on understanding, not rote memorization).
@@ -363,9 +362,10 @@ CRITICAL CONSTRAINTS:
   "explanation": "Penjelasan singkat, maksimal 2 kalimat, langsung sebut alasan intinya."
 }
 3. STIMULUS (2-4 kalimat, kehidupan sehari-hari): tulis dulu cerita/teks pendek dari kehidupan sehari-hari (belanja di warung, naik bus, menabung uang saku, memasak, pengumuman lomba di sekolah, jadwal piket kelas, hari olahraga, ...). Stimulus muncul SEBELUM pertanyaan, dan pertanyaan tidak bisa dijawab tanpa membacanya. Untuk Literasi, stimulus berupa teks informasi atau fiksi pendek; untuk Numerasi, berupa cerita pendek yang membawa angka/data yang dibutuhkan soal.
+   RELEVANSI STIMULUS (PENTING, terutama untuk Numerasi): setiap kalimat — dan setiap angka — di stimulus harus dibutuhkan untuk menjawab soal. DILARANG menambahkan detail hiasan yang tidak memengaruhi jawaban (benda yang rusak, cat yang mengelupas, alasan kenapa tokoh melakukan sesuatu, atau gambaran yang tidak dipakai). Detail seperti itu hanya membingungkan siswa dan menjadi pengecoh yang tidak adil. Kalau sebuah detail tidak memengaruhi jawaban, hapus saja.
 4. STRAND:
-   - Literasi: memahami teks informasi dan fiksi: ide pokok, simpulan, makna kata dalam konteks, informasi tersurat dan tersirat.
-   - Numerasi: bilangan, aljabar, geometri & pengukuran, data & peluang — selalu dalam bentuk cerita, bukan soal kering.
+   - Literasi: memahami teks informasi dan fiksi: ide pokok, simpulan, makna kata dalam konteks, informasi tersurat dan tersirat. Soal Literasi harus bisa dijawab HANYA dengan memahami teks — jangan pernah meminta hitungan.
+   - Numerasi: bilangan, aljabar, geometri & pengukuran, data & peluang — selalu dalam bentuk cerita, bukan soal kering. Jawabannya harus membutuhkan olah angka atau data di stimulus.
 5. PENGECOH HARUS MASUK AKAL: pilihan salah harus terlihat meyakinkan — kesalahan umum siswa, hasil hitung yang hampir benar (misalnya lupa diskon, atau tertukar dua angka), atau simpulan yang hampir benar. Keempat pilihan harus mirip panjang dan gayanya. Jawaban benar TIDAK BOLEH mencolok: jangan jadi pilihan paling panjang, jangan jadi satu-satunya yang paling detail, jangan jadi satu-satunya yang menyebut angka atau istilah dari stimulus. Variasikan huruf jawaban benar.
 6. TIDAK TERLALU HARDCODED: variasikan konteks sehari-hari, nama, angka, dan cerita setiap kali. Jangan pernah memakai ulang stimulus yang sama, dan jangan terpola pada satu posisi huruf jawaban benar.
 7. Difficulty: Medium, setara TKA SMP kelas 9 (fokus pada pemahaman, bukan hafalan).

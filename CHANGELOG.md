@@ -5,6 +5,13 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [Unreleased]
 
+## [1.3.3a] - 2026-12-08
+
+### Fixed
+- **Quiz TKA ignored the requested strand (reported 8 Dec 2026):** `/quiz bangun ruang numerasi` could come back labelled Literasi, because the strand was picked at random and the user's word "numerasi" was never read — and the model then wrote a surface-area question under a Literasi header. The generator now detects an explicit strand word in the user's text (`detectTkaStrandFromText`, last mention wins) and it overrides the random pick, so a numerasi request always produces a Numerasi question with a Numerasi header.
+- **Irrelevant details in the Numerasi stimulus (reported 8 Dec 2026):** the model padded story stimuli with decorative details the math never used ("kubus yang rusak", "cat yang mengelupas"), which only confused students and acted as unfair distractors. The quiz prompt now requires every sentence and every number in the stimulus to be needed to answer the question, and forbids details that do not change the answer. The Literasi strand is pinned down too: a Literasi question must be answerable only by understanding the text, never by calculation.
+- **Random topic seed competed with user material:** a random everyday topic seed was always injected into the generation prompt, even when the user had already given a topic (e.g. "bangun ruang"). The seed is now used only when there is no material and no image; with an anchor, the anchor is the topic.
+
 ## [1.3.3] - 2026-12-08
 
 ### Added

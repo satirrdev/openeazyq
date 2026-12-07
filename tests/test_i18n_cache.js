@@ -159,6 +159,12 @@ async function runTests() {
     assert.ok(getQuizPrompt('id').includes('stimulus'), 'ID quiz prompt must require a stimulus');
     assert.ok(getQuizPrompt('en').includes('DISTRACTORS'), 'EN quiz prompt must require plausible distractors');
     assert.ok(getQuizPrompt('id').includes('PENGECOH'), 'ID quiz prompt must require plausible distractors');
+    // TKA stimulus must be fully relevant (Dec 2026 fix): every sentence
+    // and number in it is needed to answer; no decorative details.
+    assert.ok(getQuizPrompt('en').includes('STIMULUS RELEVANCE'), 'EN quiz prompt must require a relevant stimulus');
+    assert.ok(getQuizPrompt('id').includes('RELEVANSI STIMULUS'), 'ID quiz prompt must require a relevant stimulus');
+    assert.ok(getQuizPrompt('en').includes('never by calculation'), 'EN quiz prompt must keep Literasi calculation-free');
+    assert.ok(getQuizPrompt('id').includes('jangan pernah meminta hitungan'), 'ID quiz prompt must keep Literasi calculation-free');
     // Explain prompts must go straight to the point (Dec 2026): no
     // pleasantries, no filler openings, first sentence is the core point.
     assert.ok(getExplainPrompt('en').includes('NO PLEASANTRIES'), 'EN explain prompt must ban pleasantries');

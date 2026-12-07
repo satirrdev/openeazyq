@@ -281,21 +281,21 @@ async function runBotIntegrationTests() {
 }
 
 async function runReleaseTests() {
-  console.log('\n-- release 1.3.3 --');
+  console.log('\n-- release 1.3.3a --');
 
-  await test('package version is 1.3.3 and /changelog shows v1.3.3 only', async () => {
+  await test('package version is 1.3.3a and /changelog shows v1.3.3a only', async () => {
     // tests/run.js copies only *.js files into its sandbox, so
     // package.json exists on standalone runs but not inside the suite;
     // assert it whenever it is reachable.
     const pkgPath = path.join(__dirname, '..', 'package.json');
     if (fs.existsSync(pkgPath)) {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-      assert.strictEqual(pkg.version, '1.3.3');
+      assert.strictEqual(pkg.version, '1.3.3a');
     }
     const { t } = require('../i18n');
     for (const lang of ['id', 'en']) {
       const msg = t(lang, 'changelog_msg');
-      assert.ok(msg.includes('v1.3.3'), `${lang} changelog must list v1.3.3`);
+      assert.ok(msg.includes('v1.3.3a'), `${lang} changelog must list v1.3.3a`);
       assert.ok(!msg.includes('v1.3.2'), `${lang} changelog must not list older versions`);
       assert.ok(!msg.includes('v1.3.1'), `${lang} changelog must not list older versions`);
       assert.ok(!msg.includes('v1.3.0'), `${lang} changelog must not list older versions`);
