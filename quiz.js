@@ -38,14 +38,61 @@ function classifyComplexity(text) {
   return 'light';
 }
 
+// TKA SMP strands (Literasi & Numerasi) with everyday-life topic seeds.
+// The seeds are only starting points for the model to invent a fresh story
+// each time — they are NOT a bank of canned questions.
+const TKA_STRANDS = ['literasi', 'numerasi'];
+const TKA_TOPIC_SEEDS = {
+  literasi: [
+    'pengumuman lomba di sekolah',
+    'jadwal piket kelas',
+    'brosur pameran sekolah',
+    'cerita liburan keluarga',
+    'berita gotong royong di kampung',
+    'pesan di grup kelas',
+    'artikel tentang menjaga kesehatan',
+    'dongeng daerah',
+  ],
+  numerasi: [
+    'belanja di warung',
+    'menabung uang saku',
+    'perjalanan naik bus',
+    'resep masakan',
+    'diskon di toko',
+    'luas halaman sekolah',
+    'data nilai ulangan kelas',
+    'jadwal kereta api',
+  ],
+};
+
+function pickTkaStrand(strand) {
+  if (strand === 'literasi' || strand === 'numerasi') return strand;
+  return TKA_STRANDS[Math.floor(Math.random() * TKA_STRANDS.length)];
+}
+
+function pickTkaTopicSeed(strand) {
+  const seeds = TKA_TOPIC_SEEDS[strand] || TKA_TOPIC_SEEDS.numerasi;
+  return seeds[Math.floor(Math.random() * seeds.length)];
+}
+
+// Keep the explanation short enough to read at a glance right after
+// answering (the user asked for a short explanation on answer).
+const MAX_EXPLANATION_CHARS = 300;
+
 function validateQuiz(obj) {
   if (!obj || typeof obj !== 'object') return null;
-  const { question, options, correct_answer: correct, explanation } = obj;
+  const { question, options, correct_answer: correct, explanation, stimulus, strand } = obj;
   if (typeof question !== 'string' || !question.trim()) return null;
   if (!options || !['A', 'B', 'C', 'D'].includes(correct)) return null;
   if (!['A', 'B', 'C', 'D'].every((k) => typeof options[k] === 'string' && options[k].trim())) return null;
   if (typeof explanation !== 'string' || !explanation.trim()) return null;
+  if (explanation.trim().length > MAX_EXPLANATION_CHARS) return null;
+  // TKA story questions always carry a short everyday-life stimulus
+  // (2-4 sentences) that the question depends on.
+  if (typeof stimulus !== 'string' || !stimulus.trim()) return null;
   return {
+    stimulus: latexToUnicode(stimulus.trim()),
+    strand: strand === 'literasi' || strand === 'numerasi' ? strand : undefined,
     question: latexToUnicode(question.trim()),
     options: {
       A: latexToUnicode(options.A.trim()),
@@ -58,7 +105,30 @@ function validateQuiz(obj) {
   };
 }
 
-// Generate 1 MCQ from material or image with DeepSeek primary model and retry on bad JSON
+// Shuffle the four options (Fisher-Yates) and remap correct_answer, so the
+// correct answer does not sit in a predictable position and does not stand
+// out by letter alone.
+function shuffleQuizOptions(quiz) {
+  const letters = ['A', 'B', 'C', 'D'];
+  const entries = letters.map((letter) => ({ letter, text: quiz.options[letter] }));
+  for (let i = entries.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [entries[i], entries[j]] = [entries[j], entries[i]];
+  }
+  const options = {};
+  let correct = null;
+  entries.forEach((entry, idx) => {
+    const letter = letters[idx];
+    options[letter] = entry.text;
+    if (entry.letter === quiz.correct_answer) correct = letter;
+  });
+  return { ...quiz, options, correct_answer: correct };
+}
+
+// Generate 1 TKA SMP story question (soal cerita, Literasi or Numerasi).
+// The user-provided material, when present, is only the topic anchor for
+// the story; with no material the generator invents a fresh everyday-life
+// story from a random topic seed, so /quiz works with no input at all.
 async function generateQuiz(material, imageBase64 = null, opts = {}) {
   const lang = (opts && opts.lang) || 'id';
   const cacheKey = !imageBase64 && material ? responseCache.makeKey('quiz', lang, material) : null;
@@ -67,14 +137,27 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
     if (cached) return cached;
   }
 
+  const strand = pickTkaStrand(opts && opts.strand);
+  const topicSeed = pickTkaTopicSeed(strand);
   const complexity = classifyComplexity(material);
   const timeoutMs = imageBase64 || complexity === 'heavy' ? 45000 : 30000;
   const systemPrompt = getQuizPrompt(lang);
 
   const isEn = lang === 'en';
-  const prompt = material && material.trim()
-    ? (isEn ? `Study material from user:\n\n${truncateMaterial(material)}` : `Materi belajar dari user:\n\n${truncateMaterial(material)}`)
-    : (isEn ? 'Analyze the study material in the image below and create 1 multiple-choice quiz question.' : 'Analisis materi pelajaran pada gambar berikut dan buat 1 soal kuis pilihan ganda.');
+  const strandLabel = isEn
+    ? (strand === 'literasi' ? 'Literasi (reading literacy)' : 'Numerasi (numeracy)')
+    : (strand === 'literasi' ? 'Literasi' : 'Numerasi');
+  const contextLine = isEn
+    ? `TKA SMP strand: ${strandLabel}.\nStory context: ${topicSeed}.`
+    : `Strand TKA SMP: ${strandLabel}.\nKonteks cerita: ${topicSeed}.`;
+  const topicLine = material && material.trim()
+    ? (isEn ? `\nTopic from the user's material (use only as the story anchor):\n\n${truncateMaterial(material)}` : `\nTopik dari materi user (jadikan jangkar cerita saja):\n\n${truncateMaterial(material)}`)
+    : '';
+  const imageLine = imageBase64
+    ? (isEn ? '\nAnalyze the study material in the image below and use its topic as the story anchor.' : '\nAnalisis materi pelajaran pada gambar berikut dan pakai topiknya sebagai jangkar cerita.')
+    : '';
+  const prompt = `${contextLine}${topicLine}${imageLine}\n\n` +
+    (isEn ? 'Create 1 TKA SMP story question following the system prompt.' : 'Buat 1 soal cerita TKA SMP sesuai system prompt.');
   const retrySuffix = isEn
     ? '\n\n(CRITICAL: return ONLY valid JSON matching the schema, with no other text!)'
     : '\n\n(PENTING: kembalikan HANYA JSON valid sesuai schema, tanpa teks lain!)';
@@ -90,15 +173,19 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
           timeoutMs,
           imageBase64,
           priority: Boolean(opts.priority),
-          temperature: 0.2,
+          // Higher temperature than the old 0.2: every TKA question should
+          // feel fresh (new story, new numbers, new answer position),
+          // not a templated repeat.
+          temperature: 0.7,
           stop: ['}\n\n', '}\n```'],
         }
       );
       const json = extractJson(raw);
       const quiz = validateQuiz(json);
       if (quiz) {
-        if (cacheKey) responseCache.set(cacheKey, quiz);
-        return quiz;
+        const finished = shuffleQuizOptions({ ...quiz, strand });
+        if (cacheKey) responseCache.set(cacheKey, finished);
+        return finished;
       }
       lastErr = new Error('Quiz JSON tidak lolos validasi');
     } catch (e) {
@@ -106,6 +193,12 @@ async function generateQuiz(material, imageBase64 = null, opts = {}) {
     }
   }
   throw lastErr || new Error('Gagal generate kuis');
+}
+
+// Dedicated TKA generator entry point: same engine as generateQuiz, with
+// the strand selectable per call ('literasi' | 'numerasi', random otherwise).
+async function generateTkaQuiz(material, opts = {}) {
+  return generateQuiz(material, opts.imageBase64 || null, opts);
 }
 
 function buildQuizKeyboard() {
@@ -123,12 +216,24 @@ function buildQuizKeyboard() {
 
 function buildQuestionText(quiz, lang = 'id') {
   const isEn = lang === 'en';
-  const header = isEn ? '📝 *Quiz!*' : '📝 *Kuis!*';
+  // TKA quizzes carry a strand; older cached quizzes do not, and they keep
+  // the previous header (Suite 5 in test_i18n_cache.js relies on it).
+  const strandLabel = quiz.strand === 'literasi'
+    ? 'Literasi'
+    : quiz.strand === 'numerasi'
+      ? 'Numerasi'
+      : null;
+  const header = strandLabel
+    ? (isEn ? `📝 *TKA Quiz — ${strandLabel}!*` : `📝 *Kuis TKA — ${strandLabel}!*`)
+    : (isEn ? '📝 *Quiz!*' : '📝 *Kuis!*');
   const footer = isEn ? 'Select your answer below 👇' : 'Pilih jawaban lu di bawah 👇';
+  // The stimulus (short everyday-life story, 2-4 sentences) is shown first
+  // in italics, then the question that depends on it.
+  const stimulusBlock = quiz.stimulus ? `_${quiz.stimulus}_\n\n` : '';
   // Each option is its own paragraph (blank line between options):
   // Telegram's rich rendering collapses a single newline into a space,
   // which used to squeeze all four options into one flowing paragraph.
-  return `${header}\n\n${quiz.question}\n\n` +
+  return `${header}\n\n${stimulusBlock}${quiz.question}\n\n` +
     `*A.* ${quiz.options.A}\n\n` +
     `*B.* ${quiz.options.B}\n\n` +
     `*C.* ${quiz.options.C}\n\n` +
@@ -138,6 +243,14 @@ function buildQuestionText(quiz, lang = 'id') {
 
 module.exports = {
   generateQuiz,
+  generateTkaQuiz,
+  validateQuiz,
+  shuffleQuizOptions,
+  pickTkaStrand,
+  pickTkaTopicSeed,
+  TKA_STRANDS,
+  TKA_TOPIC_SEEDS,
+  MAX_EXPLANATION_CHARS,
   classifyComplexity,
   buildQuizKeyboard,
   buildQuestionText,

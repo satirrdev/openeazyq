@@ -65,6 +65,7 @@ clientPrototype.create = async function (...args) {
       {
         message: {
           content: JSON.stringify({
+            stimulus: 'Indonesia adalah negara kepulauan dengan ibu kota yang menjadi pusat pemerintahan. Kota ini terletak di Pulau Jawa dan menjadi pusat ekonomi negara.',
             question: 'Apa ibukota Indonesia?',
             options: { A: 'Jakarta', B: 'Bandung', C: 'Surabaya', D: 'Medan' },
             correct_answer: 'A',
@@ -981,7 +982,7 @@ function registerAllSuites() {
       );
 
       const questionMsg = sentMessages.find(
-        (m) => m.chatId === chatId && (m.text.includes('📝 *Kuis!*') || m.text.includes('📝 *Quiz!*'))
+        (m) => m.chatId === chatId && (m.text.includes('📝 *Kuis') || m.text.includes('📝 *Quiz') || m.text.includes('📝 *TKA Quiz'))
       );
       assert.ok(questionMsg, 'Question message must have been delivered');
     });
@@ -1041,7 +1042,7 @@ function registerAllSuites() {
 
         // Allow initial acknowledgment but fail when sending the quiz question.
         setSendMessageInterceptor(async (targetChatId, text, opts) => {
-          if (text.includes('📝 *Kuis!*') || text.includes('📝 *Quiz!*') || opts.reply_markup) {
+          if (text.includes('📝 *Kuis') || text.includes('📝 *Quiz') || text.includes('📝 *TKA Quiz') || opts.reply_markup) {
             throw new Error('Telegram network drop during delivery');
           }
         });
@@ -1258,7 +1259,7 @@ function registerAllSuites() {
         commandsCalls[0],
         [
           { command: 'start', description: 'Mulai bot & panduan belajar' },
-          { command: 'quiz', description: 'Buat kuis pilihan ganda dari materi' },
+          { command: 'quiz', description: 'Quiz TKA SMP: soal cerita Literasi & Numerasi' },
           { command: 'reset', description: 'Reset ingatan percakapan & materi' },
           { command: 'language', description: 'Change bot language / Ubah bahasa bot' },
           { command: 'ceklimit', description: 'Cek sisa limit kuis harian' },
@@ -1486,6 +1487,7 @@ function registerAllSuites() {
           {
             message: {
               content: JSON.stringify({
+                stimulus: 'Di pelajaran biologi, Bu Sari menunjukkan gambar sel tumbuhan di papan tulis. Ia menunjuk bagian terluar sel yang tampak kaku dan berlapis.',
                 question: 'Apa fungsi dinding sel tumbuhan?',
                 options: { A: 'Proteksi', B: 'Respirasi', C: 'Fotosintesis', D: 'Ekskresi' },
                 correct_answer: 'A',
@@ -1521,6 +1523,7 @@ function registerAllSuites() {
           {
             message: {
               content: JSON.stringify({
+                stimulus: 'Di laboratorium, Rudi menguji beberapa larutan dengan kertas lakmus. Larutan air murni tidak mengubah warna kertas sama sekali.',
                 question: 'Berapa pH larutan netral?',
                 options: { A: '7', B: '1', C: '14', D: '0' },
                 correct_answer: 'A',
@@ -1559,6 +1562,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Saat pulang sekolah, Dina memperhatikan langit sore yang tampak biru cerah. Ia bertanya kenapa langit tidak berwarna putih seperti awan.',
                   question: 'Fenomena apa yang menyebabkan langit berwarna biru?',
                   options: { A: 'Hamburan Rayleigh', B: 'Difraksi', C: 'Polarisasi', D: 'Interferensi' },
                   correct_answer: 'A',
@@ -1581,10 +1585,11 @@ function registerAllSuites() {
       assert.ok(sentMessages.some((m) => m.text.includes('Fenomena apa yang menyebabkan langit berwarna biru?')));
     });
 
-    test('8.7 /quiz without argument, material, image, or history delivers empty material prompt', async () => {
+    test('8.7 /quiz without argument, material, image, or history generates a fresh TKA question', async () => {
       const { dispatchMessage, sentMessages } = createMockBot();
       const chatId = 8007;
 
+      mockCompletionHandler = null; // restore the default mock from test 8.6
       setState(chatId, { state: 'IDLE', material: '', imageBase64: null, history: [] });
 
       await dispatchMessage({
@@ -1593,19 +1598,20 @@ function registerAllSuites() {
         text: '/quiz',
       });
 
-      assert.strictEqual(sentMessages.length, 1);
-      assert.ok(
-        sentMessages[0].text.includes('Materinya belum ada nih!') ||
-        sentMessages[0].text.includes('Send your study material first')
-      );
-      assert.ok(sentMessages[0].text.includes('/quiz'));
-      assert.strictEqual(store.getUser(chatId).quizCount, 0);
+      // A TKA story question needs no material: it is invented fresh on a
+      // random everyday topic and strand (Dec 2026: Quiz TKA).
+      await waitForState(chatId, (s) => s.state === 'AWAITING_ANSWER');
+
+      assert.ok(sentMessages.some((m) => m.text.includes('Apa ibukota Indonesia?')));
+      assert.ok(sentMessages.some((m) => m.text.includes('negara kepulauan')));
+      assert.strictEqual(store.getUser(chatId).quizCount, 1);
     });
 
     test('8.8 /quiz regex does not falsely match /quizlet and handles trailing whitespace safely', async () => {
       const { dispatchMessage, sentMessages } = createMockBot();
       const chatId = 8008;
 
+      mockCompletionHandler = null; // restore the default mock from test 8.6
       setState(chatId, { state: 'IDLE', material: '', imageBase64: null, history: [] });
 
       await dispatchMessage({
@@ -1620,11 +1626,10 @@ function registerAllSuites() {
         from: { id: chatId },
         text: '/quiz   ',
       });
-      assert.strictEqual(sentMessages.length, 1, 'Trailing whitespace should fall back to empty material prompt');
-      assert.ok(
-        sentMessages[0].text.includes('Materinya belum ada nih!') ||
-        sentMessages[0].text.includes('Send your study material first')
-      );
+      // Trailing whitespace is ignored; with no material a fresh TKA
+      // question is generated instead of an empty-material prompt.
+      await waitForState(chatId, (s) => s.state === 'AWAITING_ANSWER');
+      assert.ok(sentMessages.some((m) => m.text.includes('Apa ibukota Indonesia?')));
     });
   });
 }

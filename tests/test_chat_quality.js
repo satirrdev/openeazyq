@@ -58,6 +58,7 @@ const clientPrototype = new OpenAI({ apiKey: 'dummy' }).chat.completions.constru
 const aiCalls = [];
 const EXPLAIN_REPLY = 'Ini penjelasan lengkap dan mendalam tentang topiknya, dengan contoh nyata.';
 const QUIZ_JSON = JSON.stringify({
+  stimulus: 'Di dalam sel tubuh manusia ada bagian kecil bernama mitokondria. Bagian ini bekerja terus-menerus, siang dan malam, supaya sel punya tenaga untuk beraktivitas.',
   question: 'Apa fungsi utama mitokondria?',
   options: {
     A: 'Menghasilkan energi (ATP)',

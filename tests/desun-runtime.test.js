@@ -305,7 +305,7 @@ test('quiz generation leaves provider choice to the dynamic registry', async () 
   const fakeLlm = {
     ask: async (_prompt, _systemPrompt, options) => {
       capturedOptions = options;
-      return JSON.stringify({ question: 'Q?', options: { A: 'a', B: 'b', C: 'c', D: 'd' }, correct_answer: 'A', explanation: 'why' });
+      return JSON.stringify({ stimulus: 'Sore ini, Dina membaca buku cerita di teras rumah. Ia menemukan sebuah teka-teki menarik di halaman terakhir.', question: 'Q?', options: { A: 'a', B: 'b', C: 'c', D: 'd' }, correct_answer: 'A', explanation: 'why' });
     },
     extractJson: JSON.parse,
     ERROR_MSG: 'AI unavailable',

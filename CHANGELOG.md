@@ -8,6 +8,10 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 ### Added
 - **Panel `/health` endpoint:** The admin panel server (`:5016`) now answers an unauthenticated `GET /health` with `{"status":"ok"}`, mirroring the bot's liveness probe on `:5007`, so monitoring can tell "panel down" apart from "panel up, login required". It exposes no state beyond liveness and carries the panel's usual security headers.
 - **`learn.json` included in encrypted backups:** `createBackupArchive()` now serializes the learning-loop store (Bank Contoh records and settings) into the backup archive alongside `users.json`, `providers.json`, and `panel_config.json`, and the metadata gains `learnRecordCount` / `learnApprovedCount`. A missing `learn.json` backs up as the empty store; a present but invalid one aborts the backup like the other data files.
+- **Quiz TKA SMP (Literasi & Numerasi):** The Quiz session is now Quiz TKA. The generator creates one story-based TKA SMP question at a time (Literasi or Numerasi, picked at random unless requested): a short stimulus of 2–4 sentences from everyday life comes first, then a question that can only be answered by understanding it. Distractors are plausible (common mistakes, near-miss calculations), the correct answer never stands out (similar length and style, position shuffled after generation), and the explanation is capped at 2 short sentences and shown immediately when the user picks an answer. `/quiz` no longer needs material: with no input it invents a fresh story question on a random everyday topic; with material, the material only anchors the story's topic. The choice button, `/start` text, and command description now say Quiz TKA.
+
+### Changed
+- **Explain answers go straight to the point:** The explain system prompt now forbids any pleasantries — no greeting, no "Tentu saja" / "Pertanyaan yang bagus" / "Berikut penjelasannya" openings, no "Semoga membantu" closings. The first sentence must be the direct answer or the core point; detail and examples follow only as needed. Length still follows the user's request.
 
 ## [1.3.2] - 2026-12-01
 

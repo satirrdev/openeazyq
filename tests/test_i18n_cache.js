@@ -148,10 +148,21 @@ async function runTests() {
     assert.ok(getExplainPrompt('id').includes('Panjang jawaban mengikuti materi dan permintaan user'), 'ID explain prompt must follow the requested length');
     assert.ok(getExplainPrompt('en').includes('Conversation history is provided'), 'EN explain prompt must use conversation history');
     assert.ok(getExplainPrompt('id').includes('Riwayat percakapan disertakan'), 'ID explain prompt must use conversation history');
-    // Quiz prompts must ground every question in the provided material
-    // (user report: quizzes drifting off the material).
+    // Quiz prompts are TKA SMP story prompts (Dec 2026): every question
+    // carries a short everyday-life stimulus and must stay grounded in the
+    // given TKA strand and topic, not drift into unrelated material.
     assert.ok(getQuizPrompt('en').includes('GROUNDING'), 'EN quiz prompt must contain the grounding rule');
     assert.ok(getQuizPrompt('id').includes('BERBASIS MATERI'), 'ID quiz prompt must contain the grounding rule');
+    assert.ok(getQuizPrompt('en').includes('TKA'), 'EN quiz prompt must be a TKA prompt');
+    assert.ok(getQuizPrompt('id').includes('TKA'), 'ID quiz prompt must be a TKA prompt');
+    assert.ok(getQuizPrompt('en').includes('stimulus'), 'EN quiz prompt must require a stimulus');
+    assert.ok(getQuizPrompt('id').includes('stimulus'), 'ID quiz prompt must require a stimulus');
+    assert.ok(getQuizPrompt('en').includes('DISTRACTORS'), 'EN quiz prompt must require plausible distractors');
+    assert.ok(getQuizPrompt('id').includes('PENGECOH'), 'ID quiz prompt must require plausible distractors');
+    // Explain prompts must go straight to the point (Dec 2026): no
+    // pleasantries, no filler openings, first sentence is the core point.
+    assert.ok(getExplainPrompt('en').includes('NO PLEASANTRIES'), 'EN explain prompt must ban pleasantries');
+    assert.ok(getExplainPrompt('id').includes('TANPA BASA-BASI'), 'ID explain prompt must ban basa-basi');
     assert.ok(getHintPrompt('en').includes('Nope, the question is locked 🔒'), 'EN hint prompt must use English refusal');
     assert.ok(getHintPrompt('id').includes('Nope, soalnya udah dikunci 🔒'), 'ID hint prompt must use Indonesian refusal');
 

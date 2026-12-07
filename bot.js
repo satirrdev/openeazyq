@@ -187,7 +187,7 @@ function getChoiceKeyboard(lang = 'en') {
 const CHOICE_KEYBOARD = {
   inline_keyboard: [
     [
-      { text: '📚 Bikin Kuis', callback_data: 'CHOICE_QUIZ' },
+      { text: '📚 Quiz TKA', callback_data: 'CHOICE_QUIZ' },
       { text: '🧠 Jelasin Materi', callback_data: 'CHOICE_EXPLAIN' },
     ],
   ],
@@ -384,7 +384,7 @@ function register(bot) {
 
   const BOT_COMMANDS = [
     { command: 'start', description: 'Mulai bot & panduan belajar' },
-    { command: 'quiz', description: 'Buat kuis pilihan ganda dari materi' },
+    { command: 'quiz', description: 'Quiz TKA SMP: soal cerita Literasi & Numerasi' },
     { command: 'reset', description: 'Reset ingatan percakapan & materi' },
     { command: 'language', description: 'Change bot language / Ubah bahasa bot' },
     { command: 'ceklimit', description: 'Cek sisa limit kuis harian' },
@@ -480,12 +480,9 @@ function register(bot) {
       return;
     }
 
-    // No material available
-    await sendSmart(
-      bot,
-      chatId,
-      t(lang, 'empty_quiz_prompt')
-    );
+    // No material available: a TKA story question needs none — generate a
+    // fresh one on a random everyday topic and strand.
+    await handleQuiz(chatId, userId);
   });
 
   bot.onText(/^\/(?:explain|jelasin|jelaskan)(?:@\w+)?(?:\s+([\s\S]*))?$/, async (msg, match) => {
@@ -1327,8 +1324,12 @@ function register(bot) {
         setState(chatId, { state: 'QUIZ_DONE', quizUserId: null, hintCount: 0 });
 
         // Record the Q&A so follow-up questions ("why is the answer C?")
-        // reach the AI with this quiz in its conversation history.
-        appendHistory(chatId, 'user', `[Quiz] ${quiz.question} My answer: ${answer}. ${quiz.options[answer] || ''}`);
+        // reach the AI with this quiz in its conversation history,
+        // including the stimulus the question depended on.
+        const quizContext = quiz.stimulus
+          ? `[Quiz TKA${quiz.strand ? ` - ${quiz.strand}` : ''}] Stimulus: ${quiz.stimulus} Question: ${quiz.question}`
+          : `[Quiz] ${quiz.question}`;
+        appendHistory(chatId, 'user', `${quizContext} My answer: ${answer}. ${quiz.options[answer] || ''}`);
         appendHistory(chatId, 'assistant', `Correct answer: ${quiz.correct_answer}. ${quiz.options[quiz.correct_answer] || ''}. ${quiz.explanation || ''}`);
 
         const emoji = isCorrect ? '✅' : '❌';

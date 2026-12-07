@@ -497,6 +497,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Indonesia adalah negara kepulauan dengan ibu kota yang menjadi pusat pemerintahan. Kota ini terletak di Pulau Jawa dan menjadi pusat ekonomi negara.',
                   question: 'Apa ibukota Indonesia?',
                   options: { A: 'Jakarta', B: 'Bandung', C: 'Surabaya', D: 'Medan' },
                   correct_answer: 'A',
@@ -530,6 +531,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Di kelas matematika, Pak Budi menulis soal integral di papan tulis. Ia meminta siswa menghitung luas di bawah kurva dengan rumus integral tak tentu.',
                   question: 'Berapakah integral dari 2x dx?',
                   options: { A: 'x^2 + C', B: '2x^2 + C', C: 'x + C', D: '2 + C' },
                   correct_answer: 'A',
@@ -560,6 +562,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Revolusi industri mengubah cara manusia bekerja dan hidup di kota-kota besar. Banyak pabrik berdiri dan pekerjaan baru bermunculan di mana-mana.',
                   question: 'Apa simpulan teks panjang?',
                   options: { A: 'Opsi A', B: 'Opsi B', C: 'Opsi C', D: 'Opsi D' },
                   correct_answer: 'A',
@@ -719,6 +722,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Di buku gambar, ada segitiga dengan alas dan tinggi yang sudah ditandai. Sinta ingin menghitung luasnya untuk tugas matematika.',
                   question: 'Berapa luas segitiga pada gambar?',
                   options: { A: '10 cm²', B: '20 cm²', C: '30 cm²', D: '40 cm²' },
                   correct_answer: 'A',
@@ -1218,6 +1222,7 @@ function registerAllSuites() {
               {
                 message: {
                   content: JSON.stringify({
+                    stimulus: 'Pagi ini Dina melihat embun di daun menghilang saat matahari terbit. Guru IPA menjelaskan bahwa air berubah menjadi uap dan naik ke udara.',
                     question: 'Siklus air dimulai dari proses penguapan yang disebut?',
                     options: {
                       A: 'Evaporasi',
@@ -1236,8 +1241,8 @@ function registerAllSuites() {
 
         const quiz = await generateQuiz('Siklus hidrologi air di bumi');
         assert.ok(quiz);
-        assert.strictEqual(quiz.correct_answer, 'A');
-        assert.strictEqual(quiz.options.A, 'Evaporasi');
+        // Options are shuffled after generation, so assert by text, not letter.
+        assert.strictEqual(quiz.options[quiz.correct_answer], 'Evaporasi');
         assert.strictEqual(calls.length, 2);
         assert.strictEqual(calls[0], MODEL_DEEPSEEK, 'First attempt must call DeepSeek (universal primary)');
         assert.strictEqual(calls[1], MODEL_MIMO, 'Fallback must call Mimo');
@@ -1262,7 +1267,7 @@ function registerAllSuites() {
             choices: [
               {
                 message: {
-                  content: '```json\n{\n  "question": "Berapakah turunan pertama dari f(x) = x³?",\n  "options": {\n    "A": "3x²",\n    "B": "x²",\n    "C": "3x",\n    "D": "x³",\n  },\n  "correct_answer": "A",\n  "explanation": "Turunan dari x^n adalah n*x^(n-1).",\n}\n```',
+                  content: '```json\n{\n  "stimulus": "Di kelas kalkulus, Bu Rina menulis fungsi f(x) = x³ di papan tulis. Ia meminta siswa mencari laju perubahannya di setiap titik.",\n  "question": "Berapakah turunan pertama dari f(x) = x³?",\n  "options": {\n    "A": "3x²",\n    "B": "x²",\n    "C": "3x",\n    "D": "x³",\n  },\n  "correct_answer": "A",\n  "explanation": "Turunan dari x^n adalah n*x^(n-1).",\n}\n```',
                 },
               },
             ],
@@ -1273,7 +1278,8 @@ function registerAllSuites() {
         const quiz = await generateQuiz(heavyMaterial);
 
         assert.ok(quiz);
-        assert.strictEqual(quiz.correct_answer, 'A');
+        // Options are shuffled after generation, so assert by text, not letter.
+        assert.strictEqual(quiz.options[quiz.correct_answer], '3x²');
         assert.strictEqual(calls[0], MODEL_DEEPSEEK, 'Heavy material must try DeepSeek first');
         assert.strictEqual(calls[1], MODEL_MIMO, 'Fallback must try Mimo second');
       } finally {
@@ -1300,6 +1306,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Kemarin sore, Andi mencoba soal latihan di buku paketnya. Ia sempat bingung, lalu mencoba lagi dengan tenang sampai paham.',
                   question: 'Soal setelah retry',
                   options: { A: 'A', B: 'B', C: 'C', D: 'D' },
                   correct_answer: 'C',
@@ -1314,7 +1321,8 @@ function registerAllSuites() {
       const quiz = await generateQuiz('Materi singkat untuk retry');
       assert.strictEqual(attemptCount, 2);
       assert.ok(quiz);
-      assert.strictEqual(quiz.correct_answer, 'C');
+      // Options are shuffled after generation, so assert by text, not letter.
+      assert.strictEqual(quiz.options[quiz.correct_answer], 'C');
       assert.ok(
         promptsReceived[1].includes('(PENTING: kembalikan HANYA JSON valid sesuai schema, tanpa teks lain!)'),
         'Second attempt must include strict schema reminder'
@@ -1330,6 +1338,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Peradaban kuno meninggalkan banyak peninggalan yang masih bisa kita lihat hari ini. Para sejarawan mempelajarinya untuk memahami kehidupan masa lalu.',
                   question: 'Pertanyaan ringkasan materi panjang',
                   options: { A: 'A', B: 'B', C: 'C', D: 'D' },
                   correct_answer: 'A',
@@ -1368,6 +1377,7 @@ function registerAllSuites() {
             {
               message: {
                 content: JSON.stringify({
+                  stimulus: 'Di praktikum fisika, Rudi merangkai baterai, kabel, dan lampu di atas meja. Ia mengukur arus yang mengalir dan mencatat hasilnya di buku.',
                   question: 'Berapakah nilai tegangan V pada rangkaian?',
                   options: { A: '12V', B: '24V', C: '6V', D: '3V' },
                   correct_answer: 'A',
@@ -1383,13 +1393,22 @@ function registerAllSuites() {
       const quiz = await generateQuiz('', fakeImage);
 
       assert.ok(quiz);
-      assert.strictEqual(quiz.correct_answer, 'A');
-      assert.strictEqual(quiz.options.A, '12V');
+      // Options are shuffled after generation, so assert by text, not letter.
+      assert.strictEqual(quiz.options[quiz.correct_answer], '12V');
       assert.ok(Array.isArray(capturedUserContent));
       assert.strictEqual(capturedUserContent[0].type, 'text');
-      assert.strictEqual(
-        capturedUserContent[0].text,
-        'Analisis materi pelajaran pada gambar berikut dan buat 1 soal kuis pilihan ganda.'
+      // TKA story prompt: strand + topic seed + image-topic instruction.
+      assert.ok(
+        capturedUserContent[0].text.includes('Strand TKA SMP:'),
+        'image quiz prompt must name the TKA strand'
+      );
+      assert.ok(
+        capturedUserContent[0].text.includes('Analisis materi pelajaran pada gambar berikut'),
+        'image quiz prompt must ask to analyze the image'
+      );
+      assert.ok(
+        capturedUserContent[0].text.includes('Buat 1 soal cerita TKA SMP'),
+        'image quiz prompt must request a TKA story question'
       );
       assert.strictEqual(capturedUserContent[1].image_url.url, fakeImage);
     });
@@ -1554,6 +1573,7 @@ function registerAllSuites() {
           {
             message: {
               content: JSON.stringify({
+                stimulus: 'Sinta memotret halaman buku pelajarannya yang berisi sebuah gambar soal. Ia mengirim foto itu ke bot untuk dibuatkan kuis.',
                 question: 'Soal dari gambar',
                 options: { A: 'A', B: 'B', C: 'C', D: 'D' },
                 correct_answer: 'B',
