@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
 const zlib = require('node:zlib');
 
 process.env.NODE_ENV = 'test';
@@ -375,6 +376,59 @@ test('single-instance lock rejects a second live owner and releases for a later 
     const releaseAgain = acquireInstanceLock({ dataDir });
     releaseAgain();
   } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Regression (9 Dec 2026): a hard kill left data/.instance.lock behind
+// and every restart crashed with "Another bot instance already holds
+// ... (PID 28)", taking the bot down until the file was deleted by
+// hand. A lock whose owner is gone must heal itself on the next start.
+test('single-instance lock recovers from a stale lock left by a dead process', () => {
+  const { acquireInstanceLock } = require('../single_instance_lock');
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gampangbot-lock-test-'));
+  const lockPath = path.join(dataDir, '.instance.lock');
+  try {
+    // Dead PID: a child that has already exited.
+    const dead = spawnSync(process.execPath, ['-e', '']);
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: dead.pid, startedAt: new Date().toISOString() }));
+    const releaseDead = acquireInstanceLock({ dataDir });
+    releaseDead();
+
+    // PID reuse by us: the lock names our PID but we do not hold it.
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
+    const releaseReused = acquireInstanceLock({ dataDir });
+    releaseReused();
+
+    // Corrupt lock contents.
+    fs.writeFileSync(lockPath, 'not json');
+    const releaseCorrupt = acquireInstanceLock({ dataDir });
+    releaseCorrupt();
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('single-instance lock still refuses a live bot owner in another process', async () => {
+  const { acquireInstanceLock } = require('../single_instance_lock');
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gampangbot-lock-test-'));
+  const lockPath = path.join(dataDir, '.instance.lock');
+  // A live node process whose cmdline names index.js, like the real bot.
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'index.js'], { stdio: 'ignore' });
+  try {
+    // Wait until the child has exec'd so /proc/<pid>/cmdline is its own.
+    if (fs.existsSync('/proc/self/cmdline')) {
+      for (let i = 0; i < 100; i++) {
+        try {
+          if (fs.readFileSync(`/proc/${child.pid}/cmdline`, 'utf8').includes('index.js')) break;
+        } catch (_) {}
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: child.pid, startedAt: new Date().toISOString() }));
+    assert.throws(() => acquireInstanceLock({ dataDir }), /already holds/i);
+  } finally {
+    child.kill('SIGKILL');
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });

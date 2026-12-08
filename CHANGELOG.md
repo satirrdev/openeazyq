@@ -5,6 +5,9 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 
 ## [Unreleased]
 
+### Fixed
+- **Stale instance lock blocked every restart (reported 9 Dec 2026):** when the bot process was hard-killed (container stop, crash), `data/.instance.lock` stayed behind and every later start crashed with "Another bot instance already holds ... (PID 28)", leaving the bot down until the file was deleted by hand. The lock now heals itself: on startup an existing lock is judged stale when its owner is gone (dead PID, corrupt contents, or a reused PID that is not this bot) and is removed before acquiring, with a console warning. A lock held by a live bot process still refuses a second instance, and a second acquire inside the same process still fails fast.
+
 ## [1.3.3a] - 2026-12-08
 
 ### Fixed
