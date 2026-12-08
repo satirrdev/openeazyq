@@ -175,7 +175,8 @@ async function runBotTests() {
     const fresh = sentMessages.slice(before).filter((m) => String(m.chatId) === String(STRANGER));
     assert.ok(fresh.length >= 1, 'user must get a changelog reply');
     const text = fresh[fresh.length - 1].text;
-    assert.ok(text.includes('v1.3.3a'), 'the latest version must be listed');
+    assert.ok(text.includes('v1.3.3b'), 'the latest version must be listed');
+    assert.ok(!text.includes('v1.3.3a'), 'older versions must not be listed');
     assert.ok(!text.includes('v1.3.2'), 'older versions must not be listed');
     assert.ok(!text.includes('v1.3.1'), 'older versions must not be listed');
     assert.ok(!text.includes('v1.3.0'), 'older versions must not be listed');

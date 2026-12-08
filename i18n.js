@@ -96,9 +96,8 @@ const STRINGS = {
       '🎁 Have a promo code? Redeem it with /redeem CODE',
     changelog_msg:
       '## 🆕 GampangBot Updates\n\n' +
-      '### v1.3.3a\n' +
-      '- 📝 Quiz TKA now respects the strand you ask for: /quiz ... numerasi always gives you a Numerasi question, never Literasi by accident.\n' +
-      '- ✂️ Numerasi story texts are now clean: every sentence and number in the story is actually needed to solve the question, no distracting decoration.\n\n' +
+      '### v1.3.3b\n' +
+      '- 🔧 Fixed a startup crash: if the bot was stopped abruptly, it could refuse to start again until a leftover lock file was deleted by hand. It now cleans that up itself and starts normally.\n\n' +
       'See [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) to see the full updates.',
     language_select: '🌐 Choose your preferred language / Pilih bahasa yang kamu inginkan:',
     language_set: '✅ Language updated to English!',
@@ -239,9 +238,8 @@ const STRINGS = {
       '🎁 Punya kode promo? Tukarkan lewat /redeem KODE',
     changelog_msg:
       '## 🆕 Update GampangBot\n\n' +
-      '### v1.3.3a\n' +
-      '- 📝 Quiz TKA sekarang nurut sama strand yang diminta: /quiz ... numerasi pasti dapat soal Numerasi, tidak akan nyasar jadi Literasi.\n' +
-      '- ✂️ Cerita soal Numerasi sekarang bersih: setiap kalimat dan angka di ceritanya benar-benar dipakai buat menjawab, tanpa hiasan yang mengecoh.\n\n' +
+      '### v1.3.3b\n' +
+      '- 🔧 Memperbaiki crash saat start: kalau bot berhenti mendadak, sebelumnya bot bisa menolak hidup lagi sampai file kunci sisa dihapus manual. Sekarang dibersihkan sendiri dan bot langsung jalan normal.\n\n' +
       'Lihat [CHANGELOG.md](https://github.com/satirrdev/openeazyq/blob/main/CHANGELOG.md) untuk lihat update selengkapnya.',
     language_select: '🌐 Pilih bahasa yang kamu inginkan / Choose your preferred language:',
     language_set: '✅ Bahasa bot diatur ke Bahasa Indonesia!',
