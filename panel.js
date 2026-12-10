@@ -5,6 +5,7 @@ const providers = require('./providers');
 const store = require('./store');
 const backup = require('./backup');
 const bot = require('./bot');
+const { APP_VERSION } = require('./health');
 // Learning loop admin (v1.3.2). Same disable-on-corrupt stance as bot.js.
 let learn = null;
 try {
@@ -206,7 +207,7 @@ function getLoginHtml(errorMessage = '') {
     <div class="brand-header">
       <div class="brand-title">
         <span>Panel Admin OpenEazyQ</span>
-        <span class="brand-badge">v1.0.0</span>
+        <span class="brand-badge">v${APP_VERSION}</span>
       </div>
       <p class="brand-subtitle">Enter administrator password to access console</p>
     </div>
@@ -699,7 +700,7 @@ function getDashboardHtml() {
     <div class="brand-wrap">
       <div class="brand">
         <span>OpenEazyQ Panel</span>
-        <span class="brand-badge">v1.0.0</span>
+        <span class="brand-badge">v${APP_VERSION}</span>
       </div>
     </div>
     <nav>
@@ -2638,13 +2639,14 @@ function createPanelServer() {
 
       // Health check route: unauthenticated liveness probe mirroring the
       // bot's :5007 handler, so monitoring can tell "panel down" apart
-      // from "panel up, login required". Exposes no state beyond liveness.
+      // from "panel up, login required". Exposes no state beyond
+      // liveness and the app version, so the live bundle is verifiable.
       if (pathname === '/health' && req.method === 'GET') {
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store',
         });
-        res.end(JSON.stringify({ status: 'ok' }));
+        res.end(JSON.stringify({ status: 'ok', version: APP_VERSION }));
         return;
       }
 

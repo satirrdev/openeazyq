@@ -494,9 +494,22 @@ test('port 3000 liveness handler stays healthy independently of bot and provider
   });
 
   try {
-    const response = await fetch(`http://127.0.0.1:${server.address().port}/`);
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/health`);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { status: 'ok' });
+    const body = await response.json();
+    assert.equal(body.status, 'ok');
+    // The payload names the app version so the live bundle is
+    // verifiable from outside (daily-audit follow-up, Dec 2026).
+    assert.equal(typeof body.version, 'string');
+    assert.ok(body.version.length > 0);
+
+    // Unknown paths are a real 404, not a masked 200: probes for data
+    // files must not look like a healthy route.
+    for (const probePath of ['/data/users.json', '/.env', '/backups']) {
+      const probe = await fetch(`http://127.0.0.1:${server.address().port}${probePath}`);
+      assert.equal(probe.status, 404, `${probePath} must 404, not mask as healthy`);
+      assert.equal((await probe.json()).status, 'not_found');
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
