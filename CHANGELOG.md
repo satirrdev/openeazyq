@@ -6,6 +6,7 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 ## [Unreleased]
 
 ### Added
+- **Redeem code administration from Telegram:** promo codes no longer need a trip to the web panel. The admin can now run `/buatkode <KODE> <hari> [maks]` to create a code (optional max users, absent means unlimited), `/listkode` to list codes with usage counts and expiry, and `/hapuskode <KODE>` to delete one. Admin-only via `ADMIN_ID`, deliberately absent from the public command menu like `/upgrade` and `/backup`; expiry dates stay a panel-only option. Store validation errors (duplicate code, bad characters) are relayed as-is.
 - **App version in `/health` payloads:** both health endpoints (bot `:5007`, panel `:5016`) now answer `{"status":"ok","version":"<app version>"}` with the version read from `package.json`, so monitoring and the daily audit can verify which bundle is actually live instead of guessing from restart timing. No other state is exposed.
 
 ### Fixed

@@ -21,6 +21,9 @@ const {
   releaseQuotaReservation,
   upgradeUser,
   redeemCode,
+  createRedeemCode,
+  listRedeemCodes,
+  deleteRedeemCode,
   REFERRAL_REWARD_DAYS,
   REFERRAL_MAX_INVITES,
   hasUser,
@@ -881,6 +884,104 @@ function register(bot) {
       console.error('[Backup] Manual backup failed:', err.message);
       bot.sendMessage(chatId, `⚠️ Gagal bikin backup: ${err.message}`);
     }
+  });
+
+  // Redeem code administration from Telegram (previously panel-only, so
+  // promo codes needed a trip to the web panel): /buatkode creates,
+  // /listkode lists, /hapuskode deletes. Admin-only and deliberately
+  // absent from the public command menu, like /upgrade and /backup.
+  // Expiry dates stay a panel-only option.
+  const isAdminMessage = (msg) => {
+    const adminId = process.env.ADMIN_ID;
+    return Boolean(adminId && msg.from && String(msg.from.id) === String(adminId));
+  };
+
+  bot.onText(/\/buatkode(?:\s+(.+))?/, async (msg, match) => {
+    if (!isAdminMessage(msg)) {
+      bot.sendMessage(msg.chat.id, 'Akses ditolak. Perintah ini cuma buat admin.');
+      return;
+    }
+
+    const args = (match && match[1] ? match[1].trim() : '').split(/\s+/).filter(Boolean);
+    const [code, daysRaw, maxRaw] = args;
+    const rewardDays = parseInt(daysRaw, 10);
+    const maxUses = maxRaw === undefined ? 0 : parseInt(maxRaw, 10);
+
+    if (!code || isNaN(rewardDays) || rewardDays <= 0 || isNaN(maxUses) || maxUses < 0) {
+      bot.sendMessage(
+        msg.chat.id,
+        'Format salah! Gunakan: `/buatkode <KODE> <hari> [maks]`\nContoh: `/buatkode SIAPUAS 7` (tanpa batas) atau `/buatkode AKTIF30 30 20` (maks 20 user)',
+        { parse_mode: 'Markdown' }
+      );
+      return;
+    }
+
+    try {
+      const created = createRedeemCode(code, { rewardDays, maxUses });
+      await bot.sendMessage(
+        msg.chat.id,
+        `✅ Kode redeem \`${created.code}\` dibuat: Premium ${created.rewardDays} hari, ${created.maxUses > 0 ? `maks ${created.maxUses} user` : 'tanpa batas pemakaian'}.\nUser menukarnya dengan: \`/redeem ${created.code}\``,
+        { parse_mode: 'Markdown' }
+      );
+    } catch (err) {
+      bot.sendMessage(msg.chat.id, `⚠️ Gagal buat kode: ${err.message}`);
+    }
+  });
+
+  bot.onText(/^\/listkode(?:@\w+)?(?:\s.*)?$/, async (msg) => {
+    if (!isAdminMessage(msg)) {
+      bot.sendMessage(msg.chat.id, 'Akses ditolak. Perintah ini cuma buat admin.');
+      return;
+    }
+
+    const codes = listRedeemCodes();
+    if (codes.length === 0) {
+      bot.sendMessage(
+        msg.chat.id,
+        'Belum ada kode redeem. Buat dengan `/buatkode <KODE> <hari> [maks]`.',
+        { parse_mode: 'Markdown' }
+      );
+      return;
+    }
+
+    const lines = codes.map((c) => {
+      const usage = c.maxUses > 0 ? `${c.usedCount}/${c.maxUses}` : `${c.usedCount}x (tanpa batas)`;
+      const expiry = c.expiresAt > 0
+        ? `, kedaluwarsa ${new Date(c.expiresAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}`
+        : '';
+      return `• \`${c.code}\` — ${c.rewardDays} hari, dipakai ${usage}${expiry}`;
+    });
+    await bot.sendMessage(
+      msg.chat.id,
+      `🎟️ Kode redeem (${codes.length}):\n${lines.join('\n')}`,
+      { parse_mode: 'Markdown' }
+    );
+  });
+
+  bot.onText(/\/hapuskode(?:\s+(.+))?/, async (msg, match) => {
+    if (!isAdminMessage(msg)) {
+      bot.sendMessage(msg.chat.id, 'Akses ditolak. Perintah ini cuma buat admin.');
+      return;
+    }
+
+    const code = match && match[1] ? match[1].trim().split(/\s+/)[0] : '';
+    if (!code) {
+      bot.sendMessage(
+        msg.chat.id,
+        'Format salah! Gunakan: `/hapuskode <KODE>`',
+        { parse_mode: 'Markdown' }
+      );
+      return;
+    }
+
+    const deleted = deleteRedeemCode(code);
+    await bot.sendMessage(
+      msg.chat.id,
+      deleted
+        ? `🗑️ Kode redeem \`${code.toUpperCase()}\` dihapus.`
+        : `⚠️ Kode redeem \`${code.toUpperCase()}\` tidak ditemukan.`,
+      { parse_mode: 'Markdown' }
+    );
   });
 
   bot.on('message', async (msg) => {

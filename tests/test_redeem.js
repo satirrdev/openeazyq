@@ -311,6 +311,91 @@ async function runTests() {
       process.env.ADMIN_ID = originalAdmin;
     }
   });
+
+  // Admin redeem-code management from Telegram (/buatkode, /listkode,
+  // /hapuskode), previously panel-only (daily-audit proposal, Dec 2026).
+  console.log('\nbot.js: admin redeem code commands');
+  const ADMIN = 99999999;
+  const STRANGER = 555010;
+
+  async function withAdmin(fn) {
+    const originalAdmin = process.env.ADMIN_ID;
+    process.env.ADMIN_ID = String(ADMIN);
+    try {
+      await fn();
+    } finally {
+      process.env.ADMIN_ID = originalAdmin;
+    }
+  }
+
+  await test('non-admin is refused by /buatkode, /listkode, and /hapuskode', async () => {
+    await withAdmin(async () => {
+      const { dispatchMessage, sentMessages } = createMockBot();
+      for (const text of ['/buatkode NYELINAP 7', '/listkode', '/hapuskode PROMO7']) {
+        await dispatchMessage({ chat: { id: STRANGER }, from: { id: STRANGER }, text });
+      }
+      assert.strictEqual(sentMessages.length, 3);
+      assert.ok(sentMessages.every((m) => m.text.includes('Akses ditolak')), 'every admin command must refuse strangers');
+      assert.ok(!store.listRedeemCodes().some((c) => c.code === 'NYELINAP'), 'stranger must not create codes');
+      assert.ok(store.listRedeemCodes().some((c) => c.code === 'PROMO7'), 'stranger must not delete codes');
+    });
+  });
+
+  await test('admin creates a code with /buatkode and a user can redeem it', async () => {
+    await withAdmin(async () => {
+      const { dispatchMessage, sentMessages } = createMockBot();
+      await dispatchMessage({ chat: { id: ADMIN }, from: { id: ADMIN }, text: '/buatkode KODEADMIN 7 20' });
+      assert.strictEqual(sentMessages.length, 1);
+      assert.ok(sentMessages[0].text.includes('KODEADMIN'), 'confirmation must name the code');
+      assert.ok(sentMessages[0].text.includes('7 hari'), 'confirmation must name the reward');
+      assert.ok(sentMessages[0].text.includes('maks 20'), 'confirmation must name the cap');
+      const listed = store.listRedeemCodes().find((c) => c.code === 'KODEADMIN');
+      assert.ok(listed, 'created code must be stored');
+      assert.strictEqual(listed.rewardDays, 7);
+      assert.strictEqual(listed.maxUses, 20);
+
+      const userBot = createMockBot();
+      await userBot.dispatchMessage({ chat: { id: 555011 }, from: { id: 555011 }, text: '/redeem KODEADMIN' });
+      assert.ok(store.getUser(555011).premiumUntil > Date.now(), 'user must get premium from the admin-made code');
+    });
+  });
+
+  await test('/buatkode without a cap means unlimited, duplicates are refused', async () => {
+    await withAdmin(async () => {
+      const { dispatchMessage, sentMessages } = createMockBot();
+      await dispatchMessage({ chat: { id: ADMIN }, from: { id: ADMIN }, text: '/buatkode BEBAS7 7' });
+      assert.ok(sentMessages[0].text.includes('tanpa batas'), 'unlimited code must say so');
+      assert.strictEqual(store.listRedeemCodes().find((c) => c.code === 'BEBAS7').maxUses, 0);
+
+      await dispatchMessage({ chat: { id: ADMIN }, from: { id: ADMIN }, text: '/buatkode BEBAS7 7' });
+      assert.ok(sentMessages[1].text.includes('sudah ada'), 'duplicate code must be refused with the store error');
+    });
+  });
+
+  await test('/buatkode with a bad format gets the usage message', async () => {
+    await withAdmin(async () => {
+      const { dispatchMessage, sentMessages } = createMockBot();
+      await dispatchMessage({ chat: { id: ADMIN }, from: { id: ADMIN }, text: '/buatkode CUMAKODE' });
+      assert.ok(sentMessages[0].text.includes('Format salah'), 'admin must see the usage hint');
+      assert.ok(!store.listRedeemCodes().some((c) => c.code === 'CUMAKODE'), 'nothing must be created');
+    });
+  });
+
+  await test('/listkode shows codes with usage, /hapuskode deletes', async () => {
+    await withAdmin(async () => {
+      const { dispatchMessage, sentMessages } = createMockBot();
+      await dispatchMessage({ chat: { id: ADMIN }, from: { id: ADMIN }, text: '/listkode' });
+      assert.ok(sentMessages[0].text.includes('KODEADMIN'), 'list must include created codes');
+      assert.ok(sentMessages[0].text.includes('1/20'), 'list must show used/max');
+
+      await dispatchMessage({ chat: { id: ADMIN }, from: { id: ADMIN }, text: '/hapuskode KODEADMIN' });
+      assert.ok(sentMessages[1].text.includes('dihapus'), 'delete must confirm');
+      assert.ok(!store.listRedeemCodes().some((c) => c.code === 'KODEADMIN'), 'deleted code must be gone');
+
+      await dispatchMessage({ chat: { id: ADMIN }, from: { id: ADMIN }, text: '/hapuskode KODEADMIN' });
+      assert.ok(sentMessages[2].text.includes('tidak ditemukan'), 'deleting twice must report not found');
+    });
+  });
 }
 
 (async () => {
