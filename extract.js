@@ -10,6 +10,15 @@
 
 const MAX_TEXT_CHARS = 20000;
 
+// Zip-based formats (PPTX, ODF) are decompressed entry by entry. The
+// declared uncompressed size in the central directory is checked BEFORE
+// adm-zip inflates anything, so a small zip-bomb upload cannot expand
+// into hundreds of MB of RAM on the 512MB host (adm-zip caps inflation
+// at the declared size, but the declared size itself was unbounded).
+// 3 concurrent extracts x 32MB stays well inside the 256MB heap cap.
+const MAX_ZIP_ENTRY_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 32 * 1024 * 1024;
+
 const EXT_TO_FORMAT = {
   '.pdf': 'pdf',
   '.doc': 'doc',
@@ -197,6 +206,28 @@ function extractSpreadsheet(buffer) {
   return parts.join('\n\n');
 }
 
+// Read one zip entry as UTF-8 text, refusing entries whose declared
+// uncompressed size exceeds the per-entry cap or pushes the running
+// total for this document past the total cap. The size check happens
+// before getData(), i.e. before any decompression allocates memory.
+function readZipEntryText(entry, budget) {
+  const declared = entry && entry.header ? entry.header.size : NaN;
+  if (!Number.isFinite(declared) || declared < 0 || declared > MAX_ZIP_ENTRY_BYTES) {
+    const err = new Error(
+      `Zip entry too large: ${entry ? entry.entryName : '?'} declares ${declared} bytes`
+    );
+    err.code = 'EXTRACT_ENTRY_TOO_LARGE';
+    throw err;
+  }
+  budget.total += declared;
+  if (budget.total > MAX_ZIP_TOTAL_BYTES) {
+    const err = new Error('Zip entries too large: total decompression budget exceeded');
+    err.code = 'EXTRACT_ENTRY_TOO_LARGE';
+    throw err;
+  }
+  return entry.getData().toString('utf8');
+}
+
 function extractPptx(buffer) {
   const AdmZip = require('adm-zip');
   const zip = new AdmZip(buffer);
@@ -209,8 +240,9 @@ function extractPptx(buffer) {
       return na - nb;
     });
   const slides = [];
+  const budget = { total: 0 };
   for (const entry of slideEntries) {
-    const xml = entry.getData().toString('utf8');
+    const xml = readZipEntryText(entry, budget);
     const paragraphs = [];
     for (const paraXml of xml.split(/<a:p[ >]/).slice(1)) {
       const runs = [];
@@ -234,7 +266,7 @@ function extractOdf(buffer) {
   const zip = new AdmZip(buffer);
   const entry = zip.getEntry('content.xml');
   if (!entry) return '';
-  let xml = entry.getData().toString('utf8');
+  let xml = readZipEntryText(entry, { total: 0 });
   xml = xml
     .replace(/<text:s(?:\s[^>]*)?\/>/g, ' ')
     .replace(/<text:tab(?:\s[^>]*)?\/>/g, '\t')
@@ -522,6 +554,8 @@ async function parseToText(buffer, format) {
 
 module.exports = {
   MAX_TEXT_CHARS,
+  MAX_ZIP_ENTRY_BYTES,
+  MAX_ZIP_TOTAL_BYTES,
   MAX_CONCURRENT_EXTRACTS,
   MAX_QUEUE_WAITERS,
   getExtractStats,

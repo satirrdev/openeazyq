@@ -10,6 +10,7 @@ Current package metadata uses SemVer; historical labels `v1.0.0a`–`v1.0.0d` ar
 - **App version in `/health` payloads:** both health endpoints (bot `:5007`, panel `:5016`) now answer `{"status":"ok","version":"<app version>"}` with the version read from `package.json`, so monitoring and the daily audit can verify which bundle is actually live instead of guessing from restart timing. No other state is exposed.
 
 ### Fixed
+- **Zip-bomb guard for PPTX/ODF uploads:** the declared uncompressed size of each zip entry is now checked before adm-zip inflates anything (8MB per entry, 32MB total per document), so a small crafted upload can no longer expand into hundreds of MB of RAM on the 512MB host. Oversized documents are refused with the existing "file too large" message. This mitigates the adm-zip exposure (CVE-2026-116137) while no fixed adm-zip release exists upstream.
 - **Unknown paths on the bot health port returned a masked 200:** the `:5007` liveness handler answered `200 {"status":"ok"}` for every path, so probes for `/data/users.json` or `/.env` looked like healthy routes and monitoring could not tell routes apart. Only `/` and `/health` answer 200 now; everything else is a real `404 {"status":"not_found",...}` with the same security headers.
 - **Panel version badge was hardcoded `v1.0.0`:** the login and dashboard badges now show the real app version from `package.json`.
 

@@ -21,6 +21,7 @@ const {
   stripRtf,
   extractText,
   MAX_TEXT_CHARS,
+  MAX_ZIP_ENTRY_BYTES,
   MAX_CONCURRENT_EXTRACTS,
   MAX_QUEUE_WAITERS,
   getExtractStats,
@@ -148,6 +149,29 @@ async function runExtractionTests() {
   await test('extractText rejects unsupported formats and empty buffers', async () => {
     await assert.rejects(() => extractText(Buffer.from('hello'), 'zip'));
     await assert.rejects(() => extractText(Buffer.alloc(0), 'txt'));
+  });
+
+  await test('extractText refuses zip-bomb PPTX/ODF entries before decompressing', async () => {
+    const AdmZip = require('adm-zip');
+    // One slide whose XML declares more than the per-entry cap but
+    // compresses to almost nothing: the classic zip-bomb shape.
+    const bombXml =
+      '<p:sld><a:p><a:t>' + 'a'.repeat(MAX_ZIP_ENTRY_BYTES + 1024) + '</a:t></a:p></p:sld>';
+    const pptx = new AdmZip();
+    pptx.addFile('ppt/slides/slide1.xml', Buffer.from(bombXml, 'utf8'));
+    const pptxBuffer = pptx.toBuffer();
+    assert.ok(pptxBuffer.length < 1024 * 1024, 'bomb fixture must stay small on the wire');
+    await assert.rejects(
+      () => extractText(pptxBuffer, 'pptx'),
+      (err) => err && err.code === 'EXTRACT_ENTRY_TOO_LARGE'
+    );
+
+    const odf = new AdmZip();
+    odf.addFile('content.xml', Buffer.from(bombXml, 'utf8'));
+    await assert.rejects(
+      () => extractText(odf.toBuffer(), 'odt'),
+      (err) => err && err.code === 'EXTRACT_ENTRY_TOO_LARGE'
+    );
   });
 
   await test('extractText never parses more than 3 files at once and queues the rest', async () => {
